@@ -403,6 +403,8 @@ export default function FeePortal({
         // Reload student data & stats
         await handleSelectStudent(selectedStudent);
         fetchStats();
+      } else {
+        setError(res.data.message || "Failed to make payment.");
       }
     } catch (err: any) {
       console.error("Payment error:", err);
@@ -884,7 +886,7 @@ export default function FeePortal({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setShowPaymentModal(true)}
+                          onClick={() => { setError(null); setShowPaymentModal(true); }}
                           className="bg-brand-green hover:bg-[#439678] text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded-xl transition border-0 cursor-pointer active:scale-95"
                         >
                           Collect Fees
@@ -1475,12 +1477,15 @@ export default function FeePortal({
             </div>
 
             <form onSubmit={handleCollectPayment} className="space-y-4">
+              {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
               <div className="space-y-1">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Amount to Collect (₹)</label>
                 <input
                   type="number"
                   required
                   placeholder="e.g. 1500"
+                  min="0.01"
+                  step="0.01"
                   value={paymentForm.amountPaid}
                   onChange={(e) => setPaymentForm(prev => ({ ...prev, amountPaid: e.target.value }))}
                   className="w-full px-3 py-2 text-xs font-semibold text-slate-800 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-green"

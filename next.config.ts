@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: '/admin', destination: '/erp', permanent: false },
+      ...['admissions', 'calendar', 'contact', 'hero-images', 'media', 'notices', 'papers', 'results'].map(section => ({
+        source: '/admin/' + section,
+        destination: '/erp?module=' + (section === 'results' ? 'toppers' : section),
+        permanent: false,
+      })),
+      { source: '/admin/:path*', destination: '/erp', permanent: false },
       {
         source: '/auth/teacher/login',
         destination: '/auth/login',

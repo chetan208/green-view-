@@ -180,7 +180,7 @@ export default function ERPOverview({
             {
               name: "WEBSITE CONTENT",
               desc: "Control the public-facing website media",
-              items: ["media", "hero-images"]
+              items: ["website", "media", "hero-images"]
             }
           ];
 

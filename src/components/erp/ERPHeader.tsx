@@ -7,7 +7,6 @@ import {
   ChevronDown,
   LogOut,
   UserCog,
-  ArrowLeft,
   CheckCircle2,
   X
 } from "lucide-react";
@@ -30,16 +29,8 @@ export default function ERPHeader() {
     <header className="fixed top-0 left-0 right-0 z-[60] w-full bg-white/90 backdrop-blur-md shadow-sm border-b border-slate-200/80">
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
 
-        {/* Left Side: Back button and Branding */}
+        {/* Branding */}
         <div className="flex items-center gap-4 shrink-0">
-          <button
-            onClick={() => router.push("/admin")}
-            className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 transition-all duration-200 cursor-pointer border-0 text-slate-600 shadow-sm"
-            title="Back to Admin"
-          >
-            <ArrowLeft size={16} strokeWidth={2.5} />
-          </button>
-
           <div 
             className="flex items-center gap-3 shrink-0 cursor-pointer group" 
             onClick={() => router.push("/erp")}

@@ -27,7 +27,7 @@ const GROUPS = [
   },
   {
     name: "PORTAL CMS",
-    items: ["media", "hero-images"]
+    items: ["website", "media", "hero-images"]
   }
 ];
 

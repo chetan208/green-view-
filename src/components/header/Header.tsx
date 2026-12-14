@@ -274,22 +274,20 @@ export default function Header() {
                   </div>
 
                   <div className="p-2 flex flex-col gap-1">
-                    {/* Super Admin sees both ERP and Admin */}
+                    {/* Super admin portal */}
                     {(user.accessLevel === 'superadmin' || (user.accessLevel as string) === 'super_admin') && (
                       <>
                         <Link href="/erp" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
                           <LayoutDashboard className="w-4 h-4 text-slate-400 group-hover:text-brand-green transition-colors" /> ERP Portal
                         </Link>
-                        <Link href="/admin" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
-                          <LayoutDashboard className="w-4 h-4 text-slate-400 group-hover:text-brand-green transition-colors" /> Admin Portal
-                        </Link>
+                        
                       </>
                     )}
 
-                    {/* Admin sees only Admin portal */}
+                    {/* Admin portal */}
                     {user.accessLevel === 'admin' && (
-                      <Link href="/admin" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
-                        <LayoutDashboard className="w-4 h-4 text-slate-400 group-hover:text-brand-green transition-colors" /> Admin Portal
+                      <Link href="/erp" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
+                        <LayoutDashboard className="w-4 h-4 text-slate-400 group-hover:text-brand-green transition-colors" /> ERP Portal
                       </Link>
                     )}
 
@@ -472,15 +470,13 @@ export default function Header() {
                       <Link href="/erp" onClick={() => setIsMobileMenuOpen(false)} className="flex-1 bg-brand-green text-white rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
                         ERP Portal
                       </Link>
-                      <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)} className="flex-1 bg-brand-green/10 text-brand-green rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
-                        Admin Portal
-                      </Link>
+                      
                     </div>
                   )}
 
                   {user.accessLevel === 'admin' && (
-                    <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)} className="w-full bg-brand-green text-white rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
-                      Admin Portal
+                    <Link href="/erp" onClick={() => setIsMobileMenuOpen(false)} className="w-full bg-brand-green text-white rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
+                      ERP Portal
                     </Link>
                   )}
 

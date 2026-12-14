@@ -8,7 +8,7 @@ export default function ERPPage() {
   return (
     <div className="pt-14">
       <ERPHeader />
-      <ERPDashboardContent />
+      <React.Suspense fallback={null}><ERPDashboardContent /></React.Suspense>
     </div>
   );
 }

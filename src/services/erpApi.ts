@@ -75,24 +75,33 @@ export interface StudentSession {
 
 // --- AUTH API ---
 export const authApi = {
-  sendOtp: async (email: string) => {
+  sendOtp: async (email: string, purpose: 'setup' | 'reset') => {
     const res = await fetch(`${API_BASE}/api/auth/send-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, purpose }),
     });
     return res.json();
   },
   
-  verifyOtp: async (email: string, otp: string) => {
-    const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
+  savePassword: async (email: string, otp: string, password: string, purpose: 'setup' | 'reset') => {
+    const res = await fetch(`${API_BASE}/api/auth/password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, otp }),
+      body: JSON.stringify({ email, otp, password, purpose }),
     });
     return res.json();
   },
   
+  login: async (email: string, password: string) => {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    return res.json();
+  },
+
   me: async () => {
     const res = await authFetch('/api/auth/me');
     return res.json();

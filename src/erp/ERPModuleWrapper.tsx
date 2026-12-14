@@ -10,6 +10,7 @@ import TransportPortal from "./modules/TransportPortal";
 import AcademicsManager from "./modules/AcademicsManager";
 import AdmissionsManager from "@/components/admin/sections/AdmissionsManager";
 import ToppersManager from "./modules/ToppersManager";
+import AdminHomeOverview from "@/components/admin/sections/AdminHomeOverview";
 import ContactManager from "@/components/admin/sections/ContactManager";
 import CalendarManager from "@/components/admin/sections/CalendarManager";
 import NoticeManager from "@/components/admin/sections/NoticeManager";
@@ -56,7 +57,9 @@ export default function ERPModuleWrapper({
         <span className="text-brand-green">{currentModule?.label}</span>
       </div>
 
-      {activeModule === "staff" ? (
+      {activeModule === "website" ? (
+        <AdminHomeOverview />
+      ) : activeModule === "staff" ? (
         <StaffManager />
       ) : activeModule === "toppers" ? (
         <ToppersManager selectedSession={selectedSession} />

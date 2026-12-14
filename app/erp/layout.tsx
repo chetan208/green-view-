@@ -10,7 +10,7 @@ import ProtectedRoute from "@/components/auth/ProtectedRoute";
 
 export default function ERPLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ProtectedRoute allowedRoles={['superadmin', 'super_admin']}>
+    <ProtectedRoute allowedRoles={['admin', 'superadmin', 'super_admin']}>
       <div className="bg-[#F0F4F8] min-h-screen antialiased">
         {children}
       </div>

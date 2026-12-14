@@ -25,7 +25,13 @@ export interface ModuleType {
   status: "active" | "coming-soon";
 }
 
+export const websiteModules = ["website", "contact", "calendar", "toppers", "notices", "papers", "media", "admissions", "hero-images"];
+
 export const modules: ModuleType[] = [
+  {
+    id: "website", label: "Website Overview", icon: ImageIcon, color: "#166534",
+    bg: "rgba(22,101,52,0.1)", description: "View website activity and manage school content.", status: "active",
+  },
   {
     id: "students",
     label: "Student Management",

@@ -92,7 +92,7 @@ export default function AdminHomeOverview() {
     { 
       title: "Contact Inquiries", 
       desc: "View messages & feedback from visitors", 
-      href: "/admin/contact", 
+      href: "/erp?module=contact", 
       icon: <Mail className="w-5 h-5 text-indigo-600" />,
       bgColor: "bg-indigo-50",
       borderColor: "border-indigo-100",
@@ -101,7 +101,7 @@ export default function AdminHomeOverview() {
     { 
       title: "Academic Calendar", 
       desc: "Schedule holidays, exams & school events", 
-      href: "/admin/calendar", 
+      href: "/erp?module=calendar", 
       icon: <Calendar className="w-5 h-5 text-rose-600" />,
       bgColor: "bg-rose-50",
       borderColor: "border-rose-100",
@@ -110,7 +110,7 @@ export default function AdminHomeOverview() {
     { 
       title: "Top Results & Toppers", 
       desc: "Highlight student toppers & achievements", 
-      href: "/admin/results", 
+      href: "/erp?module=toppers", 
       icon: <Trophy className="w-5 h-5 text-amber-600" />,
       bgColor: "bg-amber-50",
       borderColor: "border-amber-100",
@@ -119,7 +119,7 @@ export default function AdminHomeOverview() {
     { 
       title: "Notices & Announcements", 
       desc: "Publish circulars and school updates", 
-      href: "/admin/notices", 
+      href: "/erp?module=notices", 
       icon: <FileText className="w-5 h-5 text-emerald-600" />,
       bgColor: "bg-emerald-50",
       borderColor: "border-emerald-100",
@@ -128,7 +128,7 @@ export default function AdminHomeOverview() {
     { 
       title: "Study Materials", 
       desc: "Upload question papers and syllabi", 
-      href: "/admin/papers", 
+      href: "/erp?module=papers", 
       icon: <BookOpen className="w-5 h-5 text-sky-600" />,
       bgColor: "bg-sky-50",
       borderColor: "border-sky-100",
@@ -137,7 +137,7 @@ export default function AdminHomeOverview() {
     { 
       title: "Media & Photo Gallery", 
       desc: "Manage photo albums & video clips", 
-      href: "/admin/media", 
+      href: "/erp?module=media", 
       icon: <ImageIcon className="w-5 h-5 text-purple-600" />,
       bgColor: "bg-purple-50",
       borderColor: "border-purple-100",
@@ -146,7 +146,7 @@ export default function AdminHomeOverview() {
     { 
       title: "Admission Applications", 
       desc: "Review online nursery to 12th applications", 
-      href: "/admin/admissions", 
+      href: "/erp?module=admissions", 
       icon: <GraduationCap className="w-5 h-5 text-teal-600" />,
       bgColor: "bg-teal-50",
       borderColor: "border-teal-100",
@@ -182,17 +182,7 @@ export default function AdminHomeOverview() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <a
-              href="/erp"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-5 py-3 rounded-2xl text-xs font-bold transition-all shadow-lg hover:shadow-emerald-500/25 border-0 no-underline cursor-pointer"
-            >
-              <School size={16} />
-              <span>Open School ERP</span>
-            </a>
-          </div>
+
         </div>
       </motion.div>
 
@@ -217,7 +207,7 @@ export default function AdminHomeOverview() {
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">Active announcements</p>
           </div>
-          <Link href="/admin/notices" className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 no-underline pt-1">
+          <Link href="/erp?module=notices" className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 no-underline pt-1">
             <span>Manage Notices</span> &rarr;
           </Link>
         </motion.div>
@@ -240,7 +230,7 @@ export default function AdminHomeOverview() {
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">Media collections</p>
           </div>
-          <Link href="/admin/media" className="text-xs font-bold text-purple-600 hover:text-purple-700 flex items-center gap-1 no-underline pt-1">
+          <Link href="/erp?module=media" className="text-xs font-bold text-purple-600 hover:text-purple-700 flex items-center gap-1 no-underline pt-1">
             <span>View Albums</span> &rarr;
           </Link>
         </motion.div>
@@ -263,7 +253,7 @@ export default function AdminHomeOverview() {
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">Featured toppers</p>
           </div>
-          <Link href="/admin/results" className="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 no-underline pt-1">
+          <Link href="/erp?module=toppers" className="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 no-underline pt-1">
             <span>Update Toppers</span> &rarr;
           </Link>
         </motion.div>

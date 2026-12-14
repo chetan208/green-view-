@@ -1,246 +1,136 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Mail, KeyRound, Edit2, ArrowRight } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { authApi } from "@/services/erpApi";
 
-export default function UnifiedLoginPage() {
+type Mode = "login" | "setup" | "reset";
+const inputStyle = "mt-1 block w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:outline-brand-green";
+const linkStyle = "text-sm font-semibold text-brand-green hover:underline disabled:opacity-50";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
-  const [step, setStep] = useState<"EMAIL" | "OTP">("EMAIL");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [resendAt, setResendAt] = useState(0);
+  const [message, setMessage] = useState("");
+  const [deadline, setDeadline] = useState(0);
+  const [seconds, setSeconds] = useState(0);
+
   useEffect(() => {
-    if (!resendAt) return;
+    if (!deadline) return;
     const timer = window.setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
-      setSecondsLeft(remaining);
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSeconds(remaining);
       if (!remaining) window.clearInterval(timer);
     }, 250);
     return () => window.clearInterval(timer);
-  }, [resendAt]);
-  const router = useRouter();
+  }, [deadline]);
 
-  const handleSendOtp = async () => {
-    if (sending || isLoading) return;
+  function changeMode(next: Mode) {
+    setMode(next);
+    setPassword("");
+    setConfirmation("");
+    setCode("");
+    setCodeSent(false);
+    setDeadline(0);
+    setSeconds(0);
+    setMessage("");
     setError("");
-    setSuccess("");
+  }
 
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) {
-      setError("Please enter a registered email address.");
-      return;
+  async function requestCode() {
+    if (mode === "login") return;
+    const result = await authApi.sendOtp(email.trim(), mode);
+    if (typeof result.retryAfter === "number") {
+      setDeadline(Date.now() + result.retryAfter * 1000);
+      setSeconds(result.retryAfter);
+      setCodeSent(true);
     }
+    if (!result.success) throw new Error(result.message || "Unable to send code.");
+    setCodeSent(true);
+    setCode("");
+    setMessage(result.message);
+  }
 
-    setSending(true);
-
+  async function submit(event: FormEvent, resend = false) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
     try {
-      const res = await authApi.sendOtp(cleanEmail);
-      if (typeof res.retryAfter === "number") {
-        setSecondsLeft(res.retryAfter);
-        setResendAt(Date.now() + res.retryAfter * 1000);
-        setStep("OTP");
-      }
-      if (res.success) {
-        setOtp("");
-        setStep("OTP");
-        setSuccess(res.message || `OTP sent to ${cleanEmail}.`);
+      if (mode === "login") {
+        const result = await authApi.login(email.trim(), password);
+        if (!result.success) throw new Error(result.message || "Unable to sign in.");
+        localStorage.setItem("erp_token", result.token);
+        localStorage.setItem("erp_user", JSON.stringify(result.user));
+        const access = result.user.accessLevel;
+        router.replace(["admin", "superadmin", "super_admin"].includes(access || "") ? "/erp" : "/erp?module=profile");
+      } else if (!codeSent || resend) {
+        await requestCode();
       } else {
-        setError(res.message || "Failed to send OTP.");
+        if (password !== confirmation) throw new Error("Passwords do not match.");
+        const result = await authApi.savePassword(email.trim(), code, password, mode);
+        if (!result.success) throw new Error(result.message || "Unable to save password.");
+        changeMode("login");
+        setMessage(result.message);
       }
-    } catch (err: any) {
-      setError(err.message || "Unable to connect to server.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to reach the server.");
     } finally {
-      setSending(false);
+      setBusy(false);
     }
-  };
+  }
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setSuccess("");
-
-    if (!/^\d{6}$/.test(otp.trim())) {
-      setError("Please enter a valid 6-digit OTP.");
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      const cleanEmail = email.trim().toLowerCase();
-      const res = await authApi.verifyOtp(cleanEmail, otp.trim());
-      
-      if (res.success && res.token && res.user) {
-        setSuccess("Login successful! Redirecting...");
-        localStorage.setItem('erp_token', res.token);
-        localStorage.setItem('erp_user', JSON.stringify(res.user));
-        
-        setTimeout(() => {
-          
-          const accessLevel = res.user.accessLevel;
-
-          if (res.user.role === 'user') {
-            if (accessLevel === 'superadmin') {
-              router.push('/erp');
-            } else if (accessLevel === 'admin') {
-              router.push('/admin');
-            } else {
-              router.push('/erp?module=profile');
-            }
-          } else {
-             router.push('/');
-          }
-        }, 800);
-      } else {
-        setError(res.message || "Invalid OTP. Please try again.");
-      }
-    } catch (err: any) {
-      setError(err.message || "Verification failed. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleEditEmail = () => {
-    setStep("EMAIL");
-    setOtp("");
-    setError("");
-    setSuccess("");
-  };
-
+  const login = mode === "login";
   return (
-    <div className="w-full min-h-screen bg-[#f9fafb] flex flex-col justify-center items-center py-10 px-4 relative">
-      
-      {/* Screen Title */}
-      <h1 className="text-2xl md:text-3xl font-semibold text-slate-800 text-center mb-8 mt-12 md:mt-0 tracking-tight">
-        Welcome Back! Log in to Green View
-      </h1>
-
-      {/* Main card */}
-      <div className="w-full max-w-[460px] bg-white border border-slate-100/80 rounded-3xl p-8 md:p-10 shadow-[0_15px_45px_rgba(0,0,0,0.015)] flex flex-col gap-6 relative">
-        
-        {/* School Crest Logo */}
-        <div className="flex justify-center mb-2">
-          <img 
-            src="/images/logo.png" 
-            alt="Green View Logo" 
-            className="w-20 h-20 object-contain" 
-          />
+    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+      <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <img src="/images/logo.png" alt="Green View School" className="mx-auto mb-4 h-20 w-20 object-contain" />
+        <h1 className="mb-6 text-center text-2xl font-semibold text-brand-navy">
+          {login ? "Portal login" : mode === "setup" ? "Set up your password" : "Reset your password"}
+        </h1>
+        {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+        {message && <p role="status" className="mb-4 text-sm text-brand-green">{message}</p>}
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block text-sm font-medium">Registered email address
+            <input type="email" required autoComplete="username" placeholder="name@example.com" value={email}
+              readOnly={codeSent || busy} onChange={e => setEmail(e.target.value)} className={inputStyle} />
+          </label>
+          {codeSent && <label className="block text-sm font-medium">Email verification code
+            <input required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+              value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} className={inputStyle} />
+          </label>}
+          {(login || codeSent) && <label className="block text-sm font-medium">{login ? "Password" : "New password (at least 8 characters)"}
+            <input type="password" required autoComplete={login ? "current-password" : "new-password"}
+              minLength={login ? 1 : 8} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} className={inputStyle} />
+          </label>}
+          {codeSent && <label className="block text-sm font-medium">Confirm new password
+            <input type="password" required autoComplete="new-password" value={confirmation}
+              onChange={e => setConfirmation(e.target.value)} className={inputStyle} />
+          </label>}
+          <button disabled={busy} className="w-full rounded-xl bg-brand-green py-3 font-semibold text-white disabled:opacity-50">
+            {busy ? "Please wait…" : login ? "Sign in" : codeSent ? "Save password" : "Send email code"}
+          </button>
+        </form>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          {login ? <>
+            <button disabled={busy} className={linkStyle} onClick={() => changeMode("setup")}>First time? Set up password</button>
+            <button disabled={busy} className={linkStyle} onClick={() => changeMode("reset")}>Forgot password?</button>
+          </> : <>
+            <button disabled={busy} className={linkStyle} onClick={() => changeMode("login")}>Back to sign in</button>
+            {codeSent && <button disabled={busy || seconds > 0} className={linkStyle} onClick={e => submit(e, true)}>
+              {seconds > 0 ? `Resend code in ${seconds}s` : "Resend code"}
+            </button>}
+          </>}
         </div>
-
-        {/* Card Header Title */}
-        <div className="text-center flex flex-col items-center">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            <span className="text-brand-green">Portal </span>
-            <span className="text-brand-navy">Login</span>
-          </h2>
-          <p className="text-slate-400 text-[11px] font-medium mt-2.5 leading-relaxed max-w-[310px]">
-            {step === "EMAIL" 
-              ? "Enter your registered email address to receive an OTP." 
-              : `Enter the verification code sent to ${email}.`}
-          </p>
-        </div>
-
-        {error && (
-          <div className="bg-red-50 border border-red-100 rounded-xl p-3 flex items-start gap-2 text-red-700 text-xs font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {success && (
-          <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3 flex items-start gap-2 text-brand-green text-xs font-medium">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-brand-green mt-0.5" />
-            <span>{success}</span>
-          </div>
-        )}
-
-        {/* STEP 1: EMAIL ENTRY */}
-        {step === "EMAIL" ? (
-          <form onSubmit={e => { e.preventDefault(); void handleSendOtp(); }} className="flex flex-col gap-4">
-            <div className="flex flex-col">
-              <label className="text-xs font-medium text-slate-500 mb-2">
-                Registered email address
-              </label>
-              <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden bg-white focus-within:border-brand-green focus-within:ring-1 focus-within:ring-brand-green/20 transition-all">
-                <span className="px-3.5 py-3 text-xs md:text-sm font-semibold text-slate-500 bg-slate-50 border-r border-slate-200 flex items-center gap-1.5 shrink-0">
-                  <Mail className="w-3.5 h-3.5 text-brand-green" />
-                </span>
-                <input 
-                  type="email" 
-                  autoComplete="email" required
-                  placeholder="teacher@example.com"
-                  value={email}
-                  disabled={sending}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-3 outline-none text-xs md:text-sm font-medium placeholder:text-slate-400 text-slate-800 bg-transparent"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={sending || !email.trim()}
-              className="w-full bg-brand-green hover:bg-brand-green-dark text-white rounded-xl py-3.5 font-semibold text-xs md:text-sm transition-all shadow-md shadow-emerald-500/10 cursor-pointer flex items-center justify-center gap-2 mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {sending ? "Sending OTP..." : "Get OTP to Login"}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-        ) : (
-          /* STEP 2: OTP VERIFICATION */
-          <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
-            <div className="flex flex-col">
-              <div className="flex justify-between items-center mb-2">
-                <label className="text-xs font-medium text-slate-500">
-                  Enter OTP
-                </label>
-                <button
-                  type="button"
-                  onClick={handleEditEmail}
-                  disabled={sending || isLoading}
-                  className="text-[11px] font-semibold text-brand-navy hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Edit2 className="w-3 h-3" /> Change email
-                </button>
-              </div>
-
-              <div className="relative flex items-center">
-                <span className="absolute left-3.5 text-slate-400">
-                  <KeyRound className="w-4 h-4 text-brand-green" />
-                </span>
-                <input 
-                  type="text" 
-                  autoComplete="one-time-code" inputMode="numeric" maxLength={6}
-                  placeholder="Enter OTP code" 
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 outline-none text-xs md:text-sm font-semibold tracking-widest text-slate-800 bg-white focus:border-brand-green focus:ring-1 focus:ring-brand-green/20 transition-all"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={sending || isLoading || otp.length !== 6}
-              className="w-full bg-brand-green hover:bg-brand-green-dark text-white rounded-xl py-3.5 font-semibold text-xs md:text-sm transition-all shadow-md shadow-emerald-500/10 cursor-pointer flex items-center justify-center gap-2 mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading ? "Verifying OTP..." : "Verify & Login"}
-            </button>
-            <button type="button" onClick={handleSendOtp} disabled={sending || isLoading || secondsLeft > 0}
-              className="self-center py-2 text-sm font-semibold text-brand-green hover:underline disabled:text-slate-500 disabled:no-underline">
-              {sending ? "Sending code…" : secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : "Resend code"}
-            </button>
-          </form>
-        )}
-      </div>
-
-    </div>
+      </section>
+    </main>
   );
 }

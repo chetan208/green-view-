@@ -1,40 +1,32 @@
 import React, { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
+import AdminHomeOverview from "@/components/admin/sections/AdminHomeOverview";
 import ERPSidebar from "./ERPSidebar";
 import ERPOverview from "./ERPOverview";
 import ERPModuleWrapper from "./ERPModuleWrapper";
-import { modules, summaryStats } from "./types";
+import { modules, summaryStats, websiteModules } from "./types";
 import { Menu, X } from "lucide-react";
 
 export default function ERPDashboardContent() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeModule, setActiveModuleState] = useState<string | null>(null);
+
   const [preselectedStudent, setPreselectedStudent] = useState<any>(null);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const mod = params.get("module");
-    if (mod) setActiveModuleState(mod);
-    
-    // Handle back button navigation
-    const handlePopState = () => {
-      const currentParams = new URLSearchParams(window.location.search);
-      setActiveModuleState(currentParams.get("module"));
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
+  const router = useRouter();
+  const params = useSearchParams();
+  const { user } = useAuth();
+  const limited = user?.accessLevel === "admin";
+  const available = limited ? modules.filter(m => websiteModules.includes(m.id)) : modules;
+  const requested = params.get("module");
+  const activeModule = limited && !available.some(m => m.id === requested) ? null : requested;
   const setActiveModule = (id: string | null) => {
-    setActiveModuleState(id);
-    const url = new URL(window.location.href);
-    if (id) {
-      url.searchParams.set("module", id);
-    } else {
-      url.searchParams.delete("module");
-    }
-    window.history.pushState({}, "", url.toString());
+    const query = new URLSearchParams(params.toString());
+    if (id) query.set("module", id);
+    else query.delete("module");
+    router.push(query.size ? "/erp?" + query : "/erp", { scroll: false });
   };
-  
+
   const [sessions, setSessions] = useState<{id: string, year: string, isActive?: boolean}[]>([]);
   const [selectedSession, setSelectedSession] = useState("");
 
@@ -76,7 +68,7 @@ export default function ERPDashboardContent() {
         setSidebarOpen={setSidebarOpen}
         activeModule={activeModule}
         setActiveModule={setActiveModule}
-        modules={modules}
+        modules={available}
       />
 
       {sidebarOpen && (
@@ -101,9 +93,11 @@ export default function ERPDashboardContent() {
         </div>
 
         <div className="flex-1">
-          {activeModule === null ? (
+          {activeModule === null && limited ? (
+            <div className="p-5"><AdminHomeOverview /></div>
+          ) : activeModule === null ? (
             <ERPOverview
-              modules={modules}
+              modules={available}
               summaryStats={summaryStats}
               setActiveModule={setActiveModule}
               selectedSession={selectedSession}
