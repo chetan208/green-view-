@@ -25,7 +25,9 @@ export default function ERPDashboardContent() {
     const query = new URLSearchParams(params.toString());
     if (id) query.set("module", id);
     else query.delete("module");
-    router.push(query.size ? "/erp?" + query : "/erp", { scroll: false });
+    // Older browsers can serialize URLSearchParams but lack its size property.
+    const search = query.toString();
+    router.push(search ? "/erp?" + search : "/erp", { scroll: false });
   };
 
   const [sessions, setSessions] = useState<{id: string, year: string, isActive?: boolean}[]>([]);
