@@ -1,47 +1,62 @@
 "use client";
 
-import React, { useState } from "react";
-import { AlertCircle, CheckCircle2, Phone, KeyRound, Edit2, ArrowRight } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AlertCircle, CheckCircle2, Mail, KeyRound, Edit2, ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authApi } from "@/services/erpApi";
 
 export default function UnifiedLoginPage() {
-  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
-  const [step, setStep] = useState<"MOBILE" | "OTP">("MOBILE");
+  const [step, setStep] = useState<"EMAIL" | "OTP">("EMAIL");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [resendAt, setResendAt] = useState(0);
+  useEffect(() => {
+    if (!resendAt) return;
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (!remaining) window.clearInterval(timer);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
   const router = useRouter();
 
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendOtp = async () => {
+    if (sending || isLoading) return;
     setError("");
     setSuccess("");
 
-    const cleanMobile = mobile.replace(/\D/g, "");
-    if (cleanMobile.length !== 10) {
-      setError("Please enter a valid 10-digit mobile number.");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      setError("Please enter a registered email address.");
       return;
     }
 
-    setIsLoading(true);
+    setSending(true);
 
     try {
-      const res = await authApi.sendOtp(cleanMobile, 'user');
-      if (res.success) {
+      const res = await authApi.sendOtp(cleanEmail);
+      if (typeof res.retryAfter === "number") {
+        setSecondsLeft(res.retryAfter);
+        setResendAt(Date.now() + res.retryAfter * 1000);
         setStep("OTP");
-        setSuccess(res.message || `OTP sent to +91 ${cleanMobile}.`);
-        if (res.otp) {
-          console.log(`%c[DEV] OTP for testing: ${res.otp}`, 'color: #10b981; font-weight: bold; font-size: 14px;');
-        }
+      }
+      if (res.success) {
+        setOtp("");
+        setStep("OTP");
+        setSuccess(res.message || `OTP sent to ${cleanEmail}.`);
       } else {
         setError(res.message || "Failed to send OTP.");
       }
     } catch (err: any) {
       setError(err.message || "Unable to connect to server.");
     } finally {
-      setIsLoading(false);
+      setSending(false);
     }
   };
 
@@ -50,16 +65,16 @@ export default function UnifiedLoginPage() {
     setError("");
     setSuccess("");
 
-    if (!otp.trim() || otp.trim().length < 4) {
-      setError("Please enter a valid 4-digit OTP.");
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Please enter a valid 6-digit OTP.");
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const cleanMobile = mobile.replace(/\D/g, "");
-      const res = await authApi.verifyOtp(cleanMobile, otp.trim(), 'user');
+      const cleanEmail = email.trim().toLowerCase();
+      const res = await authApi.verifyOtp(cleanEmail, otp.trim());
       
       if (res.success && res.token && res.user) {
         setSuccess("Login successful! Redirecting...");
@@ -67,12 +82,10 @@ export default function UnifiedLoginPage() {
         localStorage.setItem('erp_user', JSON.stringify(res.user));
         
         setTimeout(() => {
-          const userRole = res.user.role;
+          
           const accessLevel = res.user.accessLevel;
 
-          if (userRole === 'student') {
-            router.push('/student-portal');
-          } else if (userRole === 'user') {
+          if (res.user.role === 'user') {
             if (accessLevel === 'superadmin') {
               router.push('/erp');
             } else if (accessLevel === 'admin') {
@@ -94,8 +107,8 @@ export default function UnifiedLoginPage() {
     }
   };
 
-  const handleEditMobile = () => {
-    setStep("MOBILE");
+  const handleEditEmail = () => {
+    setStep("EMAIL");
     setOtp("");
     setError("");
     setSuccess("");
@@ -128,9 +141,9 @@ export default function UnifiedLoginPage() {
             <span className="text-brand-navy">Login</span>
           </h2>
           <p className="text-slate-400 text-[11px] font-medium mt-2.5 leading-relaxed max-w-[310px]">
-            {step === "MOBILE" 
-              ? "Enter your official registered 10-digit mobile number to receive an OTP." 
-              : `Enter the verification code sent to +91 ${mobile}.`}
+            {step === "EMAIL" 
+              ? "Enter your registered email address to receive an OTP." 
+              : `Enter the verification code sent to ${email}.`}
           </p>
         </div>
 
@@ -148,23 +161,24 @@ export default function UnifiedLoginPage() {
           </div>
         )}
 
-        {/* STEP 1: MOBILE NUMBER ENTRY */}
-        {step === "MOBILE" ? (
-          <form onSubmit={handleSendOtp} className="flex flex-col gap-4">
+        {/* STEP 1: EMAIL ENTRY */}
+        {step === "EMAIL" ? (
+          <form onSubmit={e => { e.preventDefault(); void handleSendOtp(); }} className="flex flex-col gap-4">
             <div className="flex flex-col">
               <label className="text-xs font-medium text-slate-500 mb-2">
-                Mobile Number
+                Registered email address
               </label>
               <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden bg-white focus-within:border-brand-green focus-within:ring-1 focus-within:ring-brand-green/20 transition-all">
                 <span className="px-3.5 py-3 text-xs md:text-sm font-semibold text-slate-500 bg-slate-50 border-r border-slate-200 flex items-center gap-1.5 shrink-0">
-                  <Phone className="w-3.5 h-3.5 text-brand-green" /> +91
+                  <Mail className="w-3.5 h-3.5 text-brand-green" />
                 </span>
                 <input 
-                  type="tel" 
-                  maxLength={10}
-                  placeholder="Enter 10-digit mobile number" 
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                  type="email" 
+                  autoComplete="email" required
+                  placeholder="teacher@example.com"
+                  value={email}
+                  disabled={sending}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-4 py-3 outline-none text-xs md:text-sm font-medium placeholder:text-slate-400 text-slate-800 bg-transparent"
                 />
               </div>
@@ -172,10 +186,10 @@ export default function UnifiedLoginPage() {
 
             <button
               type="submit"
-              disabled={isLoading || mobile.length !== 10}
+              disabled={sending || !email.trim()}
               className="w-full bg-brand-green hover:bg-brand-green-dark text-white rounded-xl py-3.5 font-semibold text-xs md:text-sm transition-all shadow-md shadow-emerald-500/10 cursor-pointer flex items-center justify-center gap-2 mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading ? "Sending OTP..." : "Get OTP to Login"}
+              {sending ? "Sending OTP..." : "Get OTP to Login"}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -189,10 +203,11 @@ export default function UnifiedLoginPage() {
                 </label>
                 <button
                   type="button"
-                  onClick={handleEditMobile}
+                  onClick={handleEditEmail}
+                  disabled={sending || isLoading}
                   className="text-[11px] font-semibold text-brand-navy hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <Edit2 className="w-3 h-3" /> Change Number
+                  <Edit2 className="w-3 h-3" /> Change email
                 </button>
               </div>
 
@@ -202,7 +217,7 @@ export default function UnifiedLoginPage() {
                 </span>
                 <input 
                   type="text" 
-                  maxLength={6}
+                  autoComplete="one-time-code" inputMode="numeric" maxLength={6}
                   placeholder="Enter OTP code" 
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
@@ -213,10 +228,14 @@ export default function UnifiedLoginPage() {
 
             <button
               type="submit"
-              disabled={isLoading || otp.length < 4}
+              disabled={sending || isLoading || otp.length !== 6}
               className="w-full bg-brand-green hover:bg-brand-green-dark text-white rounded-xl py-3.5 font-semibold text-xs md:text-sm transition-all shadow-md shadow-emerald-500/10 cursor-pointer flex items-center justify-center gap-2 mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? "Verifying OTP..." : "Verify & Login"}
+            </button>
+            <button type="button" onClick={handleSendOtp} disabled={sending || isLoading || secondsLeft > 0}
+              className="self-center py-2 text-sm font-semibold text-brand-green hover:underline disabled:text-slate-500 disabled:no-underline">
+              {sending ? "Sending code…" : secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : "Resend code"}
             </button>
           </form>
         )}

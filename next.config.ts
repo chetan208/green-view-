@@ -10,6 +10,20 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/auth/teacher/login',
+        destination: '/auth/login',
+        permanent: false,
+      },
+      {
+        source: '/auth/student/login',
+        destination: '/auth/login',
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

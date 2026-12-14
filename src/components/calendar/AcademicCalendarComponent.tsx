@@ -289,47 +289,8 @@ export default function AcademicCalendarComponent({
         </motion.div>
       )}
 
-      {/* Layout Wrapper: Split screen for public, centered for admin */}
-      <div className={`w-full ${isAdmin ? 'max-w-4xl mx-auto' : 'flex flex-col lg:flex-row gap-8 lg:gap-12 items-start'}`}>
-        
-        {/* Decorative Side Panel for Public View */}
-        {!isAdmin && (
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="hidden lg:flex w-full lg:w-1/3 flex-col"
-          >
-            <p className="text-slate-600 text-sm md:text-base leading-relaxed mb-8">
-              Stay up-to-date with our comprehensive academic schedule. Track upcoming examinations, cultural events, sports meets, and important holidays all in one place.
-            </p>
-            
-            <div className="bg-gradient-to-br from-emerald-50 to-teal-50/30 border border-emerald-100 rounded-2xl p-6 shadow-sm">
-              <div className="w-10 h-10 bg-white rounded-xl shadow-sm flex items-center justify-center mb-4 text-[#0B9E50]">
-                <CalendarIcon className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-slate-900 mb-2">How to use</h4>
-              <ul className="space-y-3">
-                <li className="flex items-start gap-2 text-sm text-slate-600">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
-                  <span>Blue circles indicate scheduled school events.</span>
-                </li>
-                <li className="flex items-start gap-2 text-sm text-slate-600">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 mt-1.5 shrink-0" />
-                  <span>Red text indicates Sundays or official holidays.</span>
-                </li>
-                <li className="flex items-start gap-2 text-sm text-slate-600">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0B9E50] mt-1.5 shrink-0" />
-                  <span>Click on any highlighted date to view details.</span>
-                </li>
-              </ul>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Main Redesigned Calendar Card */}
-        <div className={`w-full bg-white border border-slate-100 rounded-[24px] overflow-hidden shadow-xl flex flex-col md:flex-row min-h-[380px] ${isAdmin ? '' : 'lg:w-2/3'}`}>
+      {/* Main Redesigned Calendar Card */}
+      <div className="w-full max-w-4xl bg-white border border-slate-100 rounded-[24px] overflow-hidden shadow-xl flex flex-col md:flex-row min-h-[380px]">
         {/* Left Column: Clean White Calendar Grid */}
         <div className="flex-1 min-w-0 p-4 sm:p-6 md:p-7 flex flex-col justify-between relative z-10 bg-white">
           
@@ -587,7 +548,6 @@ export default function AcademicCalendarComponent({
           )}
         </div>
 
-        </div>
       </div>
 
       {/* Detailed Events List Below Calendar (for Academic Calendar Page) */}

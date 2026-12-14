@@ -6,6 +6,12 @@ import {
   Settings,
   Inbox,
   BookOpen,
+  Banknote,
+  ClipboardList,
+  Calendar,
+  Mail,
+  FileText,
+  Image as ImageIcon,
   LucideIcon
 } from "lucide-react";
 
@@ -83,19 +89,68 @@ export const modules: ModuleType[] = [
     description: "Manage classes, sections, and subjects.",
     status: "active",
   },
+
   {
-    id: "whatsapp",
-    label: "WhatsApp",
-    icon: Settings, // Re-use settings icon or import a new one
-    color: "#22c55e",
-    bg: "rgba(34,197,94,0.10)",
-    description: "WhatsApp connection and automation settings.",
+    id: "contact",
+    label: "Contact Inquiries",
+    icon: Mail,
+    color: "#4f46e5",
+    bg: "rgba(79,70,229,0.1)",
+    description: "View messages & feedback from visitors.",
     status: "active",
   },
+  {
+    id: "calendar",
+    label: "Academic Calendar",
+    icon: Calendar,
+    color: "#e11d48",
+    bg: "rgba(225,29,72,0.1)",
+    description: "Schedule holidays, exams & school events.",
+    status: "active",
+  },
+  {
+    id: "notices",
+    label: "Notices & Announcements",
+    icon: FileText,
+    color: "#059669",
+    bg: "rgba(5,150,105,0.1)",
+    description: "Publish circulars and school updates.",
+    status: "active",
+  },
+  {
+    id: "papers",
+    label: "Study Materials",
+    icon: BookOpen,
+    color: "#0284c7",
+    bg: "rgba(2,132,199,0.1)",
+    description: "Upload question papers and syllabi.",
+    status: "active",
+  },
+  {
+    id: "media",
+    label: "Media & Photo Gallery",
+    icon: ImageIcon,
+    color: "#9333ea",
+    bg: "rgba(147,51,234,0.1)",
+    description: "Manage photo albums & video clips.",
+    status: "active",
+  },
+  {
+    id: "hero-images",
+    label: "Hero Images",
+    icon: ImageIcon,
+    color: "#ec4899",
+    bg: "rgba(236,72,153,0.1)",
+    description: "Manage homepage slider images.",
+    status: "active",
+  }
 ];
 
 export const summaryStats = [
-  { label: "Total Students",  value: "—",   color: "#166534", icon: GraduationCap },
-  { label: "Teaching Staff",  value: "—",   color: "#166534", icon: Users },
-  { label: "Pending Fees",    value: "—",   color: "#166534", icon: CreditCard },
+  { label: "Total Students", value: "—", color: "#166534", icon: GraduationCap },
+  { label: "Teaching Staff", value: "—", color: "#166534", icon: Users },
+  { label: "Pending Fees (Students)", value: "—", color: "#166534", icon: CreditCard },
+  { label: "Total Collection", value: "—", color: "#166534", icon: Banknote },
+  { label: "Pending Admissions", value: "—", color: "#166534", icon: ClipboardList },
+  { label: "Active Session", value: "—", color: "#166534", icon: Calendar },
 ];

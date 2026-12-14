@@ -9,8 +9,13 @@ import FeePortal from "./fee-portal/FeePortal";
 import TransportPortal from "./modules/TransportPortal";
 import AcademicsManager from "./modules/AcademicsManager";
 import AdmissionsManager from "@/components/admin/sections/AdmissionsManager";
-import WhatsAppSettings from "./modules/WhatsAppSettings";
 import ToppersManager from "./modules/ToppersManager";
+import ContactManager from "@/components/admin/sections/ContactManager";
+import CalendarManager from "@/components/admin/sections/CalendarManager";
+import NoticeManager from "@/components/admin/sections/NoticeManager";
+import PaperManager from "@/components/admin/sections/PaperManager";
+import MediaManager from "@/components/admin/sections/MediaManager";
+import HeroManager from "@/components/admin/sections/HeroManager";
 import { useAuth } from "@/hooks/useAuth";
 
 interface ERPModuleWrapperProps {
@@ -61,12 +66,22 @@ export default function ERPModuleWrapper({
         <FeePortal selectedSession={selectedSession} preselectedStudent={preselectedStudent} clearPreselected={() => setPreselectedStudent?.(null)} setActiveModule={setActiveModule} />
       ) : activeModule === "transport" ? (
         <TransportPortal />
-      ) : activeModule === "whatsapp" ? (
-        <WhatsAppSettings />
       ) : activeModule === "academics" ? (
         <AcademicsManager />
       ) : activeModule === "admissions" ? (
         <AdmissionsManager />
+      ) : activeModule === "contact" ? (
+        <ContactManager />
+      ) : activeModule === "calendar" ? (
+        <CalendarManager />
+      ) : activeModule === "notices" ? (
+        <NoticeManager />
+      ) : activeModule === "papers" ? (
+        <PaperManager />
+      ) : activeModule === "media" ? (
+        <MediaManager />
+      ) : activeModule === "hero-images" ? (
+        <HeroManager />
       ) : (
         <DummyModule title={currentModule?.label || "Module"} />
       )}

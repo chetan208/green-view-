@@ -271,30 +271,34 @@ export default function TransportInfo() {
 
         if (rawRoutes.length > 0) {
           // Map dynamic routes directly from backend database
-          const mapped: DisplayRoute[] = rawRoutes.map((r: any) => {
-            const routeStations = rawStations
-              .filter((st: any) => {
-                const stRouteId = typeof st.routeId === 'object' ? st.routeId?._id : st.routeId;
-                return String(stRouteId) === String(r._id);
-              })
-              .map((st: any) => ({
-                name: st.station || "Unnamed Station",
-                time: st.pickupTime || "As per schedule",
-                fee: st.amount || 0
-              }));
+          const mapped: DisplayRoute[] = rawRoutes
+            .slice()
+            .sort((a: any, b: any) => (a.routeName || '').localeCompare(b.routeName || '', undefined, { numeric: true, sensitivity: 'base' }))
+            .map((r: any) => {
+              const routeStations = rawStations
+                .filter((st: any) => {
+                  const stRouteId = typeof st.routeId === 'object' ? st.routeId?._id : st.routeId;
+                  return String(stRouteId) === String(r._id);
+                })
+                .sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0))
+                .map((st: any) => ({
+                  name: st.station || "Unnamed Station",
+                  time: st.pickupTime || "As per schedule",
+                  fee: st.amount || 0
+                }));
 
-            return {
-              id: r._id,
-              routeName: r.routeName || "School Transport Route",
-              description: r.description || "Active School Bus Transit",
-              stations: ensureSchoolCampusFirst(routeStations)
-            };
-          });
+              return {
+                id: r._id,
+                routeName: r.routeName || "School Transport Route",
+                description: r.description || "Active School Bus Transit",
+                stations: ensureSchoolCampusFirst(routeStations)
+              };
+            });
 
           setRoutes(mapped);
         } else {
           // Fallback: Group by populated routeId in stations if rawRoutes array wasn't directly returned
-          const grouped: { [key: string]: DisplayRoute } = {};
+          const grouped: { [key: string]: { id: string; routeName: string; description: string; stations: (StationItem & { order?: number })[] } } = {};
           
           rawStations.forEach((st: any) => {
             const routeObj = typeof st.routeId === 'object' ? st.routeId : null;
@@ -314,14 +318,17 @@ export default function TransportInfo() {
             grouped[rId].stations.push({
               name: st.station || "Unnamed Station",
               time: st.pickupTime || "As per schedule",
-              fee: st.amount || 0
+              fee: st.amount || 0,
+              order: st.order ?? 0
             });
           });
 
-          const groupedArray = Object.values(grouped).map(route => ({
-            ...route,
-            stations: ensureSchoolCampusFirst(route.stations)
-          }));
+          const groupedArray = Object.values(grouped)
+            .sort((a, b) => a.routeName.localeCompare(b.routeName, undefined, { numeric: true, sensitivity: 'base' }))
+            .map(route => ({
+              ...route,
+              stations: ensureSchoolCampusFirst(route.stations.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)))
+            }));
 
           setRoutes(groupedArray);
         }

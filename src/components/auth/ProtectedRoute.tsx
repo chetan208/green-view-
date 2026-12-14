@@ -19,12 +19,7 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
   useEffect(() => {
     if (!isLoading) {
       if (!isAuthenticated || !user) {
-        // Redirect based on current route path
-        if (pathname.startsWith('/student-portal')) {
-          router.push('/auth/student/login');
-        } else {
-          router.push('/auth/teacher/login');
-        }
+        router.push('/auth/login');
       } else if (allowedRoles && allowedRoles.length > 0) {
         // Check access role for users
         let hasAccess = false;

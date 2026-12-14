@@ -26,39 +26,59 @@ export default function ERPOverview({
   setSelectedSession,
   sessions,
 }: ERPOverviewProps) {
-  const [stats, setStats] = useState<{label: string, value: string, color: string, icon: LucideIcon}[]>([]);
+  const [stats, setStats] = useState<{label: string, value: string, color: string, icon: LucideIcon}[]>(initialStats || []);
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
   
   const fetchDashboardStats = async () => {
-    if (!selectedSession) return;
-    
     setLoading(true);
     try {
-      // 1. Fetch Students count
-      const studentsRes = await erpApi.students.list({ limit: 0, session: selectedSession });
-      const studentsCount = studentsRes.pagination?.total || 0;
-      
-      // 2. Fetch Teachers count
-      const teachersRes = await erpApi.teachers.list({ limit: 0 });
-      const teachersCount = teachersRes.pagination?.total || 0;
-      
-      // 3. Fetch Fees stats
-      const feesRes = await erpApi.fees.stats(selectedSession);
-      const pendingFees = feesRes.pendingCount || 0;
-      const totalCollection = feesRes.totalCollected || 0;
-      
-      // 4. Fetch Admissions stats
-      const admissionsRes = await admissionsApi.stats();
-      const pendingAdmissions = admissionsRes.pendingCount || 0;
-      
+      // Primary: Single fast aggregated database query
+      const res = await erpApi.dashboard.stats(selectedSession);
+      if (res && res.success && res.stats) {
+        const {
+          totalStudents = 0,
+          teachingStaff = 0,
+          pendingFeeStudentsCount = 0,
+          totalCollection = 0,
+          pendingAdmissions = 0,
+          activeSession = selectedSession
+        } = res.stats;
+
+        setStats([
+          { label: "Total Students", value: Number(totalStudents).toLocaleString('en-IN'), color: "#166534", icon: GraduationCap },
+          { label: "Teaching Staff", value: Number(teachingStaff).toLocaleString('en-IN'), color: "#166534", icon: Users },
+          { label: "Pending Fees (Students)", value: Number(pendingFeeStudentsCount).toLocaleString('en-IN'), color: "#166534", icon: CreditCard },
+          { label: "Total Collection", value: `₹${Number(totalCollection).toLocaleString('en-IN')}`, color: "#166534", icon: Banknote },
+          { label: "Pending Admissions", value: Number(pendingAdmissions).toLocaleString('en-IN'), color: "#166534", icon: ClipboardList },
+          { label: "Active Session", value: activeSession || selectedSession || "—", color: "#166534", icon: Calendar },
+        ]);
+        return;
+      }
+
+      // Fallback: Individual API calls with correct field mapping
+      const [studentsRes, teachersRes, feesRes, admissionsRes] = await Promise.allSettled([
+        erpApi.students.list({ limit: 1, session: selectedSession }),
+        erpApi.teachers.list({ limit: 1 }),
+        erpApi.fees.stats(selectedSession),
+        admissionsApi.stats()
+      ]);
+
+      const studentsCount = studentsRes.status === 'fulfilled' ? (studentsRes.value.total ?? studentsRes.value.pagination?.total ?? 0) : 0;
+      const teachersCount = teachersRes.status === 'fulfilled' ? (teachersRes.value.total ?? teachersRes.value.pagination?.total ?? 0) : 0;
+      const feesData = feesRes.status === 'fulfilled' ? feesRes.value : {};
+      const pendingFees = feesData.pendingCount ?? ((feesData.currentPendingCount || 0) + (feesData.prevPendingCount || 0));
+      const totalCollection = feesData.totalCollected ?? 0;
+      const admissionsData = admissionsRes.status === 'fulfilled' ? admissionsRes.value : {};
+      const pendingAdmissions = admissionsData.pendingCount ?? admissionsData.stats?.pending ?? 0;
+
       setStats([
-        { label: "Total Students", value: studentsCount.toLocaleString(), color: "#166534", icon: GraduationCap },
-        { label: "Teaching Staff", value: teachersCount.toLocaleString(), color: "#166534", icon: Users },
-        { label: "Pending Fees (Students)", value: pendingFees.toLocaleString(), color: "#166534", icon: CreditCard },
-        { label: "Total Collection", value: `₹${totalCollection.toLocaleString()}`, color: "#166534", icon: Banknote },
-        { label: "Pending Admissions", value: pendingAdmissions.toLocaleString(), color: "#166534", icon: ClipboardList },
-        { label: "Active Session", value: selectedSession, color: "#166534", icon: Calendar },
+        { label: "Total Students", value: Number(studentsCount).toLocaleString('en-IN'), color: "#166534", icon: GraduationCap },
+        { label: "Teaching Staff", value: Number(teachersCount).toLocaleString('en-IN'), color: "#166534", icon: Users },
+        { label: "Pending Fees (Students)", value: Number(pendingFees).toLocaleString('en-IN'), color: "#166534", icon: CreditCard },
+        { label: "Total Collection", value: `₹${Number(totalCollection).toLocaleString('en-IN')}`, color: "#166534", icon: Banknote },
+        { label: "Pending Admissions", value: Number(pendingAdmissions).toLocaleString('en-IN'), color: "#166534", icon: ClipboardList },
+        { label: "Active Session", value: selectedSession || "—", color: "#166534", icon: Calendar },
       ]);
     } catch (err) {
       console.error("Failed to fetch dashboard stats", err);
@@ -138,46 +158,80 @@ export default function ERPOverview({
         ))}
       </div>
 
-      {/* Module Grid */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Available Modules</p>
-          <span className="text-[10px] font-semibold text-slate-400">Select any module to open</span>
-        </div>
-        
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {modules.map((mod, idx) => {
-            const Icon = mod.icon;
+      {/* Module Grid by Groups */}
+      <div className="space-y-12">
+        {(() => {
+          const GROUPS = [
+            {
+              name: "CORE ADMINISTRATION",
+              desc: "Manage day-to-day school operations and finances",
+              items: ["students", "fees", "transport", "staff"]
+            },
+            {
+              name: "ACADEMICS & ADMISSIONS",
+              desc: "Handle student lifecycle, records, and curriculum",
+              items: ["admissions", "academics", "calendar", "papers", "toppers"]
+            },
+            {
+              name: "COMMUNICATION",
+              desc: "Manage public inquiries and school announcements",
+              items: ["contact", "notices"]
+            },
+            {
+              name: "WEBSITE CONTENT",
+              desc: "Control the public-facing website media",
+              items: ["media", "hero-images"]
+            }
+          ];
+
+          return GROUPS.map(group => {
+            const groupModules = group.items.map(id => modules.find(m => m.id === id)).filter(Boolean) as ModuleType[];
+            if (groupModules.length === 0) return null;
+
             return (
-              <button
-                key={mod.id}
-                onClick={() => setActiveModule(mod.id)}
-                className="group text-left bg-white border-slate-200/50 hover:border-brand-green/30 hover:shadow-md cursor-pointer active:scale-[0.99] border rounded-3xl p-6 shadow-sm transition-all duration-200 flex flex-col justify-between h-44"
-              >
-                <div className="flex items-start justify-between w-full">
-                  <div
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                    style={{ background: mod.bg }}
-                  >
-                    <Icon size={22} style={{ color: mod.color }} />
-                  </div>
-                  <span className="text-[8px] font-bold uppercase tracking-widest text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/40">
-                    Active
-                  </span>
+              <div key={group.name} className="space-y-5">
+                <div className="flex flex-col border-b border-slate-200/60 pb-3">
+                  <h2 className="text-sm font-black text-slate-800 uppercase tracking-widest">{group.name}</h2>
+                  <p className="text-xs font-semibold text-slate-400 mt-0.5">{group.desc}</p>
                 </div>
                 
-                <div className="space-y-1 mt-4">
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-brand-green transition-colors leading-tight">
-                    {mod.label}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 leading-snug line-clamp-2">
-                    {mod.description}
-                  </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                  {groupModules.map((mod) => {
+                    const Icon = mod.icon;
+                    return (
+                      <button
+                        key={mod.id}
+                        onClick={() => setActiveModule(mod.id)}
+                        className="group text-left bg-white border border-slate-200/60 hover:border-emerald-300 hover:shadow-[0_8px_30px_rgb(16,185,129,0.12)] cursor-pointer active:scale-[0.98] rounded-[1.25rem] p-5 shadow-sm transition-all duration-300 flex flex-col justify-between h-40"
+                      >
+                        <div className="flex items-start justify-between w-full">
+                          <div
+                            className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:shadow-sm"
+                            style={{ background: mod.bg }}
+                          >
+                            <Icon size={20} style={{ color: mod.color }} />
+                          </div>
+                          <div className="w-6 h-6 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100 group-hover:bg-emerald-50 group-hover:border-emerald-100 transition-colors">
+                            <span className="text-slate-400 group-hover:text-emerald-600 transition-colors">→</span>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-1 mt-4">
+                          <h3 className="text-[13px] font-extrabold text-slate-800 group-hover:text-emerald-700 transition-colors leading-tight">
+                            {mod.label}
+                          </h3>
+                          <p className="text-[11px] text-slate-500 leading-snug line-clamp-2 font-medium">
+                            {mod.description}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
-              </button>
+              </div>
             );
-          })}
-        </div>
+          });
+        })()}
       </div>
     </div>
   );

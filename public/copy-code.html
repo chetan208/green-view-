@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Copy login code | Green View School</title>
+<style>
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #edf6ef; color: #174b3a; font: 1rem/1.5 system-ui, sans-serif; }
+  main { padding: 2rem; text-align: center; }
+  input { display: block; width: 8ch; margin: 1rem auto; padding: .5rem; text-align: center; font: bold 2rem monospace; color: inherit; }
+  button { padding: .7rem 1.5rem; border: 0; border-radius: .5rem; background: #174b3a; color: white; font: inherit; cursor: pointer; }
+</style>
+<main>
+  <h1>Green View login code</h1>
+  <div id="controls" hidden>
+    <input id="code" aria-label="Login code" readonly>
+    <button id="copy" type="button">Copy code</button>
+  </div>
+  <p id="status" role="status">Open the link from your login email to copy your code.</p>
+</main>
+<script>
+  const value = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+  if (/^\d{6}$/.test(value)) {
+    const code = document.querySelector('#code');
+    const status = document.querySelector('#status');
+    code.value = value;
+    document.querySelector('#controls').hidden = false;
+    status.textContent = '';
+    document.querySelector('#copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(value);
+        status.textContent = 'Copied. Return to the login page and paste your code.';
+      } catch {
+        code.focus();
+        code.select();
+        status.textContent = 'Use your device’s Copy command to copy the selected code.';
+      }
+    });
+  }
+</script>
+</html>

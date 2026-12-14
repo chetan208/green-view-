@@ -157,6 +157,9 @@ export default function AdmissionsManager() {
         if (selectedApp && selectedApp._id === id) {
           setSelectedApp({ ...selectedApp, status: "APPROVED" });
         }
+        const admNo = res.studentSession?.admissionNo;
+        const cardNo = res.studentSession?.cardNo;
+        alert(`Application approved! Student registered successfully.\nAdmission No: ${admNo || 'Auto-assigned'}\nRoll No: ${cardNo || 'Assigned'}`);
       } else {
         alert(res.message || "Failed to approve application");
       }

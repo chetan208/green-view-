@@ -39,7 +39,6 @@ export const authFetch = async (url: string, options: RequestInit = {}) => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('erp_token');
       localStorage.removeItem('erp_user');
-      window.location.href = '/auth/teacher/login';
     }
     throw new Error('Unauthorized');
   }
@@ -76,20 +75,20 @@ export interface StudentSession {
 
 // --- AUTH API ---
 export const authApi = {
-  sendOtp: async (phone: string, role: 'user' | 'student' = 'user') => {
+  sendOtp: async (email: string) => {
     const res = await fetch(`${API_BASE}/api/auth/send-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, role }),
+      body: JSON.stringify({ email }),
     });
     return res.json();
   },
   
-  verifyOtp: async (phone: string, otp: string, role: 'user' | 'student' = 'user') => {
+  verifyOtp: async (email: string, otp: string) => {
     const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, otp, role }),
+      body: JSON.stringify({ email, otp }),
     });
     return res.json();
   },
@@ -492,6 +491,15 @@ export const erpApi = {
     },
     delete: async (id: string) => {
       const res = await authFetch(`/api/admin/top-result/${id}`, { method: 'DELETE' });
+      return res.json();
+    }
+  },
+
+  // Dashboard Stats
+  dashboard: {
+    stats: async (session?: string) => {
+      const url = session ? `/api/erp/dashboard-stats?session=${encodeURIComponent(session)}` : '/api/erp/dashboard-stats';
+      const res = await authFetch(url);
       return res.json();
     }
   }

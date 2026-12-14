@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from "react";
-import { Plus, Search, Loader2, CheckCircle2, AlertTriangle, X, Users, UserPlus, Calendar, CreditCard, Bus, User, ArrowLeft, ChevronRight, Phone } from "lucide-react";
+import { Plus, Search, Loader2, CheckCircle2, AlertTriangle, X, Users, UserPlus, Calendar, CreditCard, Bus, User, ArrowLeft, ChevronLeft, ChevronRight, Phone } from "lucide-react";
 import { motion } from "framer-motion";
 import { erpApi } from "@/services/erpApi";
 import { useAuth } from "@/hooks/useAuth";
@@ -16,6 +16,7 @@ interface StudentType {
   dateOfAdmission: string;
   dob?: string;
   cardNo: string;
+  admissionNo?: number;
   contactNo: string;
   station?: string | null;
   sex?: string;
@@ -80,6 +81,11 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
   const [showForm, setShowForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClass, setSelectedClass] = useState("All");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalStudents, setTotalStudents] = useState(0);
+  const PAGE_SIZE = 20;
+
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [selectedStudentForDetail, setSelectedStudentForDetail] = useState<StudentType | null>(null);
@@ -101,7 +107,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
       const stationsRes = await erpApi.transport.stations.list();
       if (stationsRes.success) setStationsList(stationsRes.stations);
 
-      await fetchStudents();
+      await fetchStudents(1);
     } catch (err: any) {
       setError(err.message || "Failed to load data");
     } finally {
@@ -109,16 +115,16 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
     }
   };
 
-  const fetchStudents = async () => {
+  const fetchStudents = async (page = 1) => {
     setLoading(true);
     try {
-      const filters: any = { session: selectedSession, limit: 0 };
-      if (searchQuery) filters.search = searchQuery;
+      const filters: any = { session: selectedSession, page, limit: PAGE_SIZE };
+      if (searchQuery.trim()) filters.search = searchQuery.trim();
       if (selectedClass !== "All") filters.classId = classesList.find(c => c.className === selectedClass)?._id || selectedClass;
 
       const res = await erpApi.students.list(filters);
       if (res.success) {
-        const mappedStudents = res.students.map((s: any) => ({
+        const mappedStudents = (res.students || []).map((s: any) => ({
           ...s.userId,
           ...s,
           studentclass: s.classId,
@@ -126,6 +132,13 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
           contactNo: (s.userId?.phone || s.contactNo || "N/A").split('_')[0]
         }));
         setStudents(mappedStudents);
+
+        const total = res.pagination?.total ?? res.total ?? mappedStudents.length;
+        const pages = res.pagination?.pages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));
+        const curPage = res.pagination?.page ?? page;
+        setTotalStudents(total);
+        setTotalPages(pages);
+        setCurrentPage(curPage);
       } else {
         setError(res.message || "Failed to fetch students");
       }
@@ -137,14 +150,21 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
     }
   };
 
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
+    setCurrentPage(newPage);
+    fetchStudents(newPage);
+  };
+
   useEffect(() => {
     loadData();
   }, [selectedSession]);
 
   useEffect(() => {
+    setCurrentPage(1);
     const delayDebounceFn = setTimeout(() => {
-      fetchStudents();
-    }, 500);
+      fetchStudents(1);
+    }, 400);
     return () => clearTimeout(delayDebounceFn);
   }, [searchQuery, selectedClass]);
 
@@ -178,6 +198,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
     dateOfAdmission: "",
     dob: "",
     cardNo: "",
+    admissionNo: "",
     contactNo: "",
     station: "",
     sex: "",
@@ -199,6 +220,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
     dateOfAdmission: "",
     dob: "",
     cardNo: "",
+    admissionNo: "",
     contactNo: "",
     station: "",
     sex: "",
@@ -218,7 +240,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
   const resetForm = () => {
     setFormData({
       name: "", studentClass: "", section: "", fatherName: "", motherName: "",
-      dateOfAdmission: "", dob: "", cardNo: "", contactNo: "",
+      dateOfAdmission: "", dob: "", cardNo: "", admissionNo: "", contactNo: "",
       station: "", sex: "", religion: "", socialCategory: "",
       motherTongue: "", address: "", prevSchool: "",
       initialAmountPaid: "", paymentMode: "CASH"
@@ -249,6 +271,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
     submitData.append("dateOfAdmission", formData.dateOfAdmission);
     if (formData.dob) submitData.append("dob", formData.dob);
     submitData.append("cardNo", formData.cardNo);
+    if (formData.admissionNo) submitData.append("admissionNo", formData.admissionNo);
     submitData.append("contactNo", formData.contactNo);
     
     if (formData.station) {
@@ -299,6 +322,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
       dateOfAdmission: formatDateForInput(student.dateOfAdmission),
       dob: formatDateForInput(student.dob),
       cardNo: student.cardNo || "",
+      admissionNo: student.admissionNo !== undefined && student.admissionNo !== null ? String(student.admissionNo) : "",
       contactNo: student.contactNo || "",
       station: student.station || "",
       sex: student.sex || "",
@@ -350,7 +374,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
         setSuccess("Student information updated successfully!");
         setShowEditModal(false);
         fetchStudents();
-        setSelectedStudentForDetail({ ...selectedStudentForDetail, ...editFormData });
+        setSelectedStudentForDetail({ ...selectedStudentForDetail, ...editFormData, admissionNo: editFormData.admissionNo ? Number(editFormData.admissionNo) : undefined });
       } else {
         setError(res.message || "Failed to update student");
       }
@@ -431,8 +455,12 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
     if (classObj && selectedSession) {
       try {
         const res = await erpApi.students.getNextRollNo(classObj._id, selectedSession);
-        if (res.success && res.rollNo) {
-          setFormData(prev => ({ ...prev, cardNo: res.rollNo }));
+        if (res.success) {
+          setFormData(prev => ({
+            ...prev,
+            cardNo: res.rollNo || res.cardNo || prev.cardNo,
+            admissionNo: res.nextAdmissionNo !== undefined ? String(res.nextAdmissionNo) : prev.admissionNo
+          }));
         }
       } catch (err) {
         console.error("Could not fetch next roll number", err);
@@ -498,6 +526,9 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                   {selectedStudentForDetail.name}
                 </h2>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-xs text-white/80 mt-1 font-medium">
+                  <span className="bg-white/10 px-2.5 py-1 rounded-lg border border-white/15 font-mono">
+                    Adm No: {selectedStudentForDetail.admissionNo || "—"}
+                  </span>
                   <span className="bg-white/10 px-2.5 py-1 rounded-lg border border-white/15">
                     Class: {selectedStudentForDetail.studentclass?.className || selectedStudentForDetail.studentClass}
                   </span>
@@ -516,15 +547,19 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Admission Number</p>
+                    <p className="font-mono font-bold text-brand-green-dark mt-1 text-sm">{selectedStudentForDetail.admissionNo || "Not Assigned"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Card / Roll Number</p>
+                    <p className="font-mono font-semibold text-brand-green-dark mt-1">{selectedStudentForDetail.cardNo}</p>
+                  </div>
+                  <div>
                     <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Class Name</p>
                     <p className="font-semibold text-brand-green-dark mt-1">
                       {selectedStudentForDetail.studentclass?.className || selectedStudentForDetail.studentClass}
                       {selectedStudentForDetail.section ? ` - Sec ${selectedStudentForDetail.section}` : ''}
                     </p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Admission / Card Number</p>
-                    <p className="font-mono font-semibold text-brand-green-dark mt-1">{selectedStudentForDetail.cardNo}</p>
                   </div>
                   <div>
                     <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Date of Admission</p>
@@ -755,7 +790,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Date of Birth *</label>
                     <input type="date" required value={formData.dob}
@@ -767,9 +802,14 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                       onChange={(e) => setFormData({ ...formData, dateOfAdmission: e.target.value })} className={inputCls} />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Admission / Card No *</label>
-                    <input type="text" required placeholder="E.g., -2026-001" value={formData.cardNo}
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Card / Roll No *</label>
+                    <input type="text" required placeholder="E.g., NUR-001" value={formData.cardNo}
                       onChange={(e) => setFormData({ ...formData, cardNo: e.target.value })} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Admission No.</label>
+                    <input type="number" placeholder="Auto (e.g. 301)" value={formData.admissionNo}
+                      onChange={(e) => setFormData({ ...formData, admissionNo: e.target.value })} className={inputCls} />
                   </div>
                 </div>
 
@@ -878,7 +918,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
               <div className="flex flex-col sm:flex-row gap-3 flex-1 items-stretch sm:items-center">
                 <div className="relative flex-1 max-w-sm">
                   <Search size={14} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" />
-                  <input type="text" placeholder="Search by name, card, or phone..."
+                  <input type="text" placeholder="Search by name or admission no..."
                     value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-200 text-xs rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-green/15 focus:border-brand-green transition-all font-medium" />
                 </div>
@@ -894,7 +934,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
               </div>
               <div className="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
                 <Users size={13} />
-                <span className="font-semibold">{students.length}</span> students found
+                <span className="font-semibold">{totalStudents}</span> students found
               </div>
             </div>
 
@@ -910,8 +950,8 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-100 text-slate-400">
                       <th className="px-5 py-3 font-semibold uppercase tracking-wider text-[10px]">#</th>
+                      <th className="px-5 py-3 font-semibold uppercase tracking-wider text-[10px]">Adm No</th>
                       <th className="px-5 py-3 font-semibold uppercase tracking-wider text-[10px]">Student Details</th>
-                      <th className="px-5 py-3 font-semibold uppercase tracking-wider text-[10px]">Card Number</th>
                       <th className="px-5 py-3 font-semibold uppercase tracking-wider text-[10px]">Family Details</th>
                       <th className="px-5 py-3 font-semibold uppercase tracking-wider text-[10px]">Admission Date</th>
                       <th className="px-5 py-3 font-semibold uppercase tracking-wider text-[10px]">Contact</th>
@@ -922,7 +962,10 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                     {students.map((student, idx) => (
                       <tr key={student._id} className="hover:bg-slate-50/50 transition duration-150">
                         <td className="px-5 py-3.5 font-mono text-[11px] font-medium text-slate-400">
-                          {idx + 1}
+                          {(currentPage - 1) * PAGE_SIZE + idx + 1}
+                        </td>
+                        <td className="px-5 py-3.5 font-mono text-[11px] font-bold text-brand-green-dark">
+                          {student.admissionNo || "—"}
                         </td>
                         <td className="px-5 py-3.5">
                           <button
@@ -935,9 +978,6 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                             {student.studentclass?.className || student.studentClass}
                             {student.section ? ` - ${student.section}` : ''}
                           </p>
-                        </td>
-                        <td className="px-5 py-3.5 font-mono text-[11px] font-medium text-slate-500">
-                          {student.cardNo}
                         </td>
                         <td className="px-5 py-3.5">
                           <p className="text-slate-500 font-medium">F: {student.fatherName}</p>
@@ -982,6 +1022,68 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                 </div>
               )}
             </div>
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                <div className="text-slate-500 font-medium">
+                  Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * PAGE_SIZE + 1}</span> to{" "}
+                  <span className="font-semibold text-slate-700">{Math.min(currentPage * PAGE_SIZE, totalStudents)}</span> of{" "}
+                  <span className="font-semibold text-slate-700">{totalStudents}</span> students
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={currentPage === 1}
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    <ChevronLeft size={14} />
+                    Previous
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+                      if (
+                        totalPages > 7 &&
+                        pageNum !== 1 &&
+                        pageNum !== totalPages &&
+                        Math.abs(pageNum - currentPage) > 1
+                      ) {
+                        if (pageNum === 2 && currentPage > 3) return <span key={pageNum} className="px-1 text-slate-400">...</span>;
+                        if (pageNum === totalPages - 1 && currentPage < totalPages - 2) return <span key={pageNum} className="px-1 text-slate-400">...</span>;
+                        return null;
+                      }
+                      const isActive = pageNum === currentPage;
+                      return (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => handlePageChange(pageNum)}
+                          className={`w-8 h-8 rounded-xl font-bold text-xs transition cursor-pointer flex items-center justify-center ${
+                            isActive
+                              ? "bg-brand-green-darker text-white shadow-sm"
+                              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    Next
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -1047,6 +1149,11 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Card No (Unique)</label>
                   <input type="text" required value={editFormData.cardNo}
                     onChange={(e) => setEditFormData({ ...editFormData, cardNo: e.target.value })} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Admission No</label>
+                  <input type="number" placeholder="E.g. 301" value={editFormData.admissionNo}
+                    onChange={(e) => setEditFormData({ ...editFormData, admissionNo: e.target.value })} className={inputCls} />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Contact Number</label>
@@ -1184,7 +1291,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                     Session: {promoteStudentData.session?.year || selectedSession}
                   </p>
                   <p className="text-[10px] font-medium text-slate-500">
-                    Roll No: {promoteStudentData.cardNo}
+                    Adm No: {promoteStudentData.admissionNo || "—"} | Roll: {promoteStudentData.cardNo}
                   </p>
                 </div>
                 <div>
@@ -1197,8 +1304,21 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                       <p className="text-[10px] font-medium text-brand-green mt-0.5">
                         Session: {getNextSession(promoteStudentData.session?.year || selectedSession || "")}
                       </p>
-                      <p className="text-[10px] font-medium text-brand-green/80 italic mt-0.5">
-                        Roll No: Auto-generated
+                      <p className="text-[10px] font-medium text-brand-green/80 mt-0.5">
+                        Adm No: {(() => {
+                          const curr = (promoteStudentData.studentclass?.className || promoteStudentData.studentClass || "").toUpperCase();
+                          const nxt = (getNextClass(promoteStudentData.studentclass?.className || promoteStudentData.studentClass || "") || "").toUpperCase();
+                          const getSet = (c: string) => {
+                            if (c.includes('NUR') || c.includes('LKG') || c.includes('UKG')) return 'PRE_PRIMARY';
+                            if (c.includes('11') || c.includes('12') || c.includes('XI') || c.includes('XII')) return 'SR_SECONDARY';
+                            if (c.includes('9') || c.includes('10') || c.includes('IX') || c.includes('X')) return 'SECONDARY';
+                            if (c.includes('6') || c.includes('7') || c.includes('8') || c.includes('VI') || c.includes('VII') || c.includes('VIII')) return 'MIDDLE';
+                            return 'PRIMARY';
+                          };
+                          return getSet(curr) === getSet(nxt) && promoteStudentData.admissionNo
+                            ? `${promoteStudentData.admissionNo} (Same Set)`
+                            : "Auto-assigned (New Set)";
+                        })()}
                       </p>
                     </>
                   ) : (

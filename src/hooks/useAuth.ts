@@ -72,7 +72,7 @@ export function useAuth() {
       localStorage.removeItem('erp_user');
       setUser(null);
       setIsAuthenticated(false);
-      router.push('/auth/teacher/login');
+      router.push('/');
     }
   };
 

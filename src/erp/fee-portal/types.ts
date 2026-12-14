@@ -3,6 +3,7 @@ export interface StudentType {
   name: string;
   studentClass: string;
   cardNo: string;
+  admissionNo?: number | string;
   fatherName?: string;
   motherName?: string;
   contactNo?: string;

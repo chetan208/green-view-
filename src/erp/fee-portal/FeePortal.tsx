@@ -21,7 +21,8 @@ import {
   BookOpen,
   Printer,
   Edit2,
-  MessageSquare
+  MessageSquare,
+  BarChart3
 } from "lucide-react";
 import axios from "./axiosMock";
 import { motion, AnimatePresence } from "framer-motion";
@@ -51,7 +52,7 @@ export default function FeePortal({
   selectedSession: string;
   setActiveModule?: (id: string | null) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<"dashboard" | "class-config" | "automation">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "class-config" | "automation" | "analysis">("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
   const [students, setStudents] = useState<any[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -67,6 +68,13 @@ export default function FeePortal({
   const [searchLoading, setSearchLoading] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
+
+  // Analysis states
+  const [analysisData, setAnalysisData] = useState<any[]>([]);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [selectedAnalysisMonth, setSelectedAnalysisMonth] = useState<string>("");
+  const [unpaidSearch, setUnpaidSearch] = useState("");
+  const [unpaidClassFilter, setUnpaidClassFilter] = useState("All");
 
   // Modals & Feedback
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -143,6 +151,42 @@ export default function FeePortal({
     fetchClasses();
     fetchMonthlyClassFees();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "analysis") {
+      const fetchAnalysis = async () => {
+        setAnalysisLoading(true);
+        setError(null);
+        try {
+          const res = await axios.get(`${SERVER_URL}/api/fees/income-analysis`, {
+            params: { session: selectedSession }
+          });
+          if (res.data.success) {
+            setAnalysisData(res.data.data);
+            if (res.data.data.length > 0) {
+              const now = new Date();
+              const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+              const currentMonthName = monthNames[now.getMonth()];
+              const matched = res.data.data.find((d: any) => d.month === currentMonthName || d.month?.startsWith(currentMonthName));
+              if (matched) {
+                setSelectedAnalysisMonth(matched.month);
+              } else {
+                setSelectedAnalysisMonth(res.data.data[0].month);
+              }
+            } else {
+              setSelectedAnalysisMonth("");
+            }
+          }
+        } catch (err: any) {
+          console.error("Error fetching income analysis:", err);
+          setError(err.response?.data?.message || "Failed to fetch income analysis data.");
+        } finally {
+          setAnalysisLoading(false);
+        }
+      };
+      fetchAnalysis();
+    }
+  }, [activeTab, selectedSession]);
 
   useEffect(() => {
     const fetchMonthlyFee = async () => {
@@ -586,6 +630,15 @@ export default function FeePortal({
           <MessageSquare size={14} />
           Automation
         </button>
+        <button
+          onClick={() => { setActiveTab("analysis"); setError(null); setSuccess(null); }}
+          className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold border-0 cursor-pointer transition ${
+            activeTab === "analysis" ? "bg-brand-green/[0.04] text-brand-green font-semibold" : "text-slate-500 hover:text-brand-green bg-transparent"
+          }`}
+        >
+          <BarChart3 size={14} />
+          Income Analysis
+        </button>
       </div>
 
       {/* Feedback Alert banners */}
@@ -674,9 +727,9 @@ export default function FeePortal({
                             >
                               <div>
                                 <p className="font-semibold text-slate-800">{st.name}</p>
-                                <p className="text-[10px] text-slate-400 mt-0.5">Class: {st.studentclass?.className} | Father: {st.fatherName}</p>
+                                <p className="text-[10px] text-slate-400 mt-0.5">Class: {st.studentclass?.className || st.studentClass} | Father: {st.fatherName}</p>
                               </div>
-                              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">Roll No: {st.cardNo}</span>
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">Adm #{st.admissionNo || "—"} | Roll: {st.cardNo}</span>
                             </button>
                           ))}
                         </div>
@@ -768,7 +821,7 @@ export default function FeePortal({
                                 <p className="font-semibold text-slate-800">{st.name}</p>
                                 <p className="text-[10px] text-slate-400 mt-0.5">Class: {st.studentclass?.className} | Father: {st.fatherName}</p>
                               </div>
-                              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">Roll No: {st.cardNo}</span>
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">Adm #{st.admissionNo || "—"} | Roll: {st.cardNo}</span>
                             </button>
                           ))}
                         </div>
@@ -817,7 +870,10 @@ export default function FeePortal({
                     </div>
                     
                     <div className="mt-4 pt-3 border-t border-white/10 flex justify-between items-center text-xs">
-                      <span className="font-medium text-slate-200">Roll Number/Card No: <strong className="text-white">{selectedStudent.cardNo}</strong></span>
+                      <span className="font-medium text-slate-200">
+                        Adm No: <strong className="text-white mr-3 font-mono">{selectedStudent.admissionNo || "—"}</strong>
+                        Card No: <strong className="text-white font-mono">{selectedStudent.cardNo}</strong>
+                      </span>
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -1165,6 +1221,240 @@ export default function FeePortal({
         {/* Automation Settings Tab */}
         {activeTab === "automation" && (
           <FeeAutomationSettings />
+        )}
+
+        {/* Income Analysis Tab */}
+        {activeTab === "analysis" && (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-sm font-bold text-slate-800 mb-1">Session Income & Class Analysis</h3>
+              <p className="text-[10px] text-slate-400 font-semibold">Track fee demand, collections, and pending balances class-by-class for each billing month of the current session.</p>
+            </div>
+
+            {analysisLoading ? (
+              <div className="flex flex-col items-center justify-center py-16 gap-3">
+                <Loader2 className="animate-spin text-brand-green" size={24} />
+                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Loading Analysis Data...</span>
+              </div>
+            ) : analysisData.length === 0 ? (
+              <div className="py-16 text-center text-slate-400 italic text-xs bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                No fee billing structures found for this session.
+              </div>
+            ) : (() => {
+              const monthData = analysisData.find(d => d.month === selectedAnalysisMonth);
+              return (
+                <div className="space-y-6">
+                  {/* Month selection sub-tabs */}
+                  <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3">
+                    {analysisData.map((d: any) => {
+                      const isActive = selectedAnalysisMonth === d.month;
+                      return (
+                        <button
+                          key={d.month}
+                          onClick={() => setSelectedAnalysisMonth(d.month)}
+                          className={`px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider border transition cursor-pointer active:scale-95 ${
+                            isActive
+                              ? "bg-brand-green text-white border-brand-green shadow-xs"
+                              : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          {d.month}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {monthData ? (
+                    <div className="space-y-6">
+                      {/* Summary Cards */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <div className="bg-brand-green/5 border border-brand-green/20 rounded-2xl p-5 flex items-center gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center font-bold text-base">₹</div>
+                          <div>
+                            <p className="text-lg font-black text-slate-800 tracking-tight">₹{(monthData.cumulativeDemand ?? monthData.totalDemand).toLocaleString("en-IN")}</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">Total Demand</p>
+                          </div>
+                        </div>
+
+                        <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-5 flex items-center gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-base">₹</div>
+                          <div>
+                            <p className="text-lg font-black text-emerald-800 tracking-tight">₹{monthData.totalPaid.toLocaleString("en-IN")}</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">Collected Income</p>
+                          </div>
+                        </div>
+
+                        <div className="bg-rose-50 border border-rose-100 rounded-2xl p-5 flex items-center gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-base">₹</div>
+                          <div>
+                            <p className="text-lg font-black text-rose-800 tracking-tight">₹{Math.max(0, (monthData.cumulativeDemand ?? monthData.totalDemand) - monthData.totalPaid).toLocaleString("en-IN")}</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">Pending Balance</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Class-wise Breakdown Table */}
+                      <div className="border border-slate-200/60 rounded-2xl overflow-hidden bg-white shadow-xs">
+                        <div className="overflow-x-auto">
+                          <table className="w-full border-collapse text-left text-xs font-semibold">
+                            <thead>
+                              <tr className="bg-slate-50 border-b border-slate-200/60 text-slate-700">
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider">Class</th>
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider text-center">Students</th>
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider">Prev Dues</th>
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider">Current Dues</th>
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider">Total</th>
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider">Collected</th>
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider">Pending</th>
+                                <th className="p-3 text-[10px] font-black uppercase tracking-wider">Student Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-slate-600">
+                              {monthData.classes.map((cls: any) => {
+                                const cumDemand = cls.cumulativeDemand ?? cls.demand;
+                                const prevDues = Math.max(0, cumDemand - cls.demand);
+                                const totalPending = Math.max(0, cumDemand - cls.paid);
+                                return (
+                                  <tr key={cls.className} className="hover:bg-slate-50/50 transition">
+                                    <td className="p-3 font-bold text-slate-800">{cls.className}</td>
+                                    <td className="p-3 text-center text-slate-500 font-bold">{cls.studentCount}</td>
+                                    <td className="p-3 text-amber-600 font-bold">₹{prevDues.toLocaleString("en-IN")}</td>
+                                    <td className="p-3 text-slate-700 font-bold">₹{cls.demand.toLocaleString("en-IN")}</td>
+                                    <td className="p-3 text-slate-900 font-black">₹{cumDemand.toLocaleString("en-IN")}</td>
+                                    <td className="p-3 text-emerald-600 font-bold">₹{cls.paid.toLocaleString("en-IN")}</td>
+                                    <td className="p-3 text-rose-500 font-bold">₹{totalPending.toLocaleString("en-IN")}</td>
+                                    <td className="p-3">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="inline-flex px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-emerald-50 border border-emerald-200 text-emerald-700" title="Fully Paid">
+                                          {cls.paidCount} P
+                                        </span>
+                                        <span className="inline-flex px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-50 border border-amber-200 text-amber-700" title="Partially Paid">
+                                          {cls.partialCount} R
+                                        </span>
+                                        <span className="inline-flex px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-50 border border-rose-200 text-rose-700" title="Unpaid / Pending">
+                                          {cls.pendingCount} U
+                                        </span>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* Unpaid Students List */}
+                      <div className="space-y-4 pt-4 border-t border-slate-100">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <h4 className="text-xs font-black text-rose-700 uppercase tracking-wider">Unpaid Students ({monthData.unpaidStudents?.length || 0})</h4>
+                            <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Students who have pending or partially paid dues for {selectedAnalysisMonth}.</p>
+                          </div>
+                          
+                          {/* Search and class filters */}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <input
+                              type="text"
+                              placeholder="Search by name or card..."
+                              value={unpaidSearch}
+                              onChange={(e) => setUnpaidSearch(e.target.value)}
+                              className="px-3 py-1.5 text-[11px] font-bold text-slate-800 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-green w-full sm:w-48 bg-slate-50/50"
+                            />
+                            <select
+                              value={unpaidClassFilter}
+                              onChange={(e) => setUnpaidClassFilter(e.target.value)}
+                              className="px-3 py-1.5 text-[11px] font-bold text-slate-800 border border-slate-200 rounded-xl focus:outline-none cursor-pointer bg-white"
+                            >
+                              <option value="All">All Classes</option>
+                              {classes.map(c => (
+                                <option key={c.id || c._id} value={c.className}>{c.className}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Filtered list table */}
+                        {(() => {
+                          const filtered = (monthData.unpaidStudents || []).filter((st: any) => {
+                            const matchSearch = 
+                              (st.name || "").toLowerCase().includes(unpaidSearch.toLowerCase()) ||
+                              (st.cardNo || "").toLowerCase().includes(unpaidSearch.toLowerCase());
+                            const matchClass = 
+                              unpaidClassFilter === "All" || 
+                              st.className === unpaidClassFilter;
+                            return matchSearch && matchClass;
+                          });
+
+                          return filtered.length === 0 ? (
+                            <div className="py-8 text-center text-slate-400 italic text-[11px] bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                              No unpaid students found matching your filters.
+                            </div>
+                          ) : (
+                            <div className="border border-slate-200/60 rounded-2xl overflow-hidden bg-white max-h-[400px] overflow-y-auto shadow-xs">
+                              <table className="w-full border-collapse text-left text-xs font-semibold">
+                                <thead>
+                                  <tr className="bg-slate-50 border-b border-slate-200/60 text-slate-700 sticky top-0 z-10">
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Card No.</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Name</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Class</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Dues Demand</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Paid</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Pending</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Status</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider">Contact</th>
+                                    <th className="p-3 text-[10px] font-black uppercase tracking-wider text-right">Action</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-slate-600">
+                                  {filtered.map((st: any) => (
+                                    <tr key={st.id} className="hover:bg-rose-50/10 transition">
+                                      <td className="p-3 font-mono font-bold text-slate-500">{st.cardNo}</td>
+                                      <td className="p-3 font-bold text-slate-800">{st.name}</td>
+                                      <td className="p-3 uppercase text-slate-400">{st.className}</td>
+                                      <td className="p-3 text-slate-600">₹{st.demand}</td>
+                                      <td className="p-3 text-emerald-600 font-bold">₹{st.paid}</td>
+                                      <td className="p-3 text-rose-500 font-black">₹{st.pending}</td>
+                                      <td className="p-3">
+                                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
+                                          st.status === "PARTIALLY_PAID"
+                                            ? "bg-amber-50 border-amber-200 text-amber-700"
+                                            : "bg-rose-50 border-rose-200 text-rose-700"
+                                        }`}>
+                                          {st.status === "PARTIALLY_PAID" ? "Partial" : "Unpaid"}
+                                        </span>
+                                      </td>
+                                      <td className="p-3 text-slate-500 font-bold">{st.contactNo || "—"}</td>
+                                      <td className="p-3 text-right">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            handleSelectStudent(st);
+                                            setActiveTab("dashboard");
+                                          }}
+                                          className="px-2.5 py-1 bg-brand-green/10 hover:bg-brand-green hover:text-white text-brand-green border border-brand-green/20 text-[10px] font-black uppercase tracking-wider rounded-lg transition cursor-pointer"
+                                        >
+                                          Open Ledger
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-10 text-center text-slate-400 italic text-xs">
+                      No details found for the selected month.
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
         )}
       </div>
 

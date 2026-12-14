@@ -180,7 +180,7 @@ export default function ProfileSettingsPage() {
                 <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Registered Phone</p>
                     <p className="text-xs font-semibold text-slate-700 mt-0.5">{phone}</p>
-                    <p className="text-[9px] text-slate-400 mt-1">Phone number is used for OTP login and cannot be changed here.</p>
+                    <p className="text-[9px] text-slate-400 mt-1">Contact the school office to update your phone number.</p>
                 </div>
                 </div>
 

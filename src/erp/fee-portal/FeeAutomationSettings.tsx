@@ -143,7 +143,7 @@ export default function FeeAutomationSettings() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-brand-green-dark">Fee Automation & Reminders</h2>
-            <p className="text-sm text-slate-500 mt-1">Configure automatic background fee generation and WhatsApp reminders.</p>
+            <p className="text-sm text-slate-500 mt-1">Configure automatic background fee generation.</p>
           </div>
         </div>
 
@@ -198,7 +198,7 @@ export default function FeeAutomationSettings() {
                 />
                 <span className="text-sm font-semibold text-slate-600">Days</span>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1.5 ml-1">Spreads out the messages over multiple days to prevent WhatsApp bans.</p>
+              <p className="text-[10px] text-slate-400 mt-1.5 ml-1">Spreads out the messages over multiple days.</p>
             </div>
           </div>
 
