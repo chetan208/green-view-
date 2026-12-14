@@ -21,7 +21,7 @@ import {
   BookOpen,
   Printer,
   Edit2,
-  MessageSquare,
+  RefreshCw,
   BarChart3
 } from "lucide-react";
 import axios from "./axiosMock";
@@ -152,41 +152,63 @@ export default function FeePortal({
     fetchMonthlyClassFees();
   }, []);
 
-  useEffect(() => {
-    if (activeTab === "analysis") {
-      const fetchAnalysis = async () => {
-        setAnalysisLoading(true);
-        setError(null);
-        try {
-          const res = await axios.get(`${SERVER_URL}/api/fees/income-analysis`, {
-            params: { session: selectedSession }
-          });
-          if (res.data.success) {
-            setAnalysisData(res.data.data);
-            if (res.data.data.length > 0) {
-              const now = new Date();
-              const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-              const currentMonthName = monthNames[now.getMonth()];
-              const matched = res.data.data.find((d: any) => d.month === currentMonthName || d.month?.startsWith(currentMonthName));
-              if (matched) {
-                setSelectedAnalysisMonth(matched.month);
-              } else {
-                setSelectedAnalysisMonth(res.data.data[0].month);
-              }
-            } else {
-              setSelectedAnalysisMonth("");
-            }
-          }
-        } catch (err: any) {
-          console.error("Error fetching income analysis:", err);
-          setError(err.response?.data?.message || "Failed to fetch income analysis data.");
-        } finally {
-          setAnalysisLoading(false);
-        }
-      };
-      fetchAnalysis();
+  const [syncing, setSyncing] = useState(false);
+  const [analysisRevision, setAnalysisRevision] = useState(0);
+  const analysisRequest = useRef(0);
+
+  const syncAnalysis = async () => {
+    if (syncing || analysisLoading || !selectedSession) return;
+    const request = analysisRequest.current;
+    setSyncing(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const { data } = await axios.post(`${SERVER_URL}/api/fees/income-analysis/sync`, { session: selectedSession });
+      if (!data.success) throw new Error(data.message || "Fee sync failed.");
+      if (request === analysisRequest.current) {
+        setSuccess(`Synced ${data.students} students for ${selectedSession}. ${data.created} fee structures created, ${data.updated} updated.`);
+        void fetchStats();
+      }
+      setAnalysisRevision(value => value + 1);
+    } catch (err: any) {
+      if (request === analysisRequest.current) {
+        setError(err.response?.data?.message || err.message || "Fee sync failed. Please retry.");
+      }
+    } finally {
+      setSyncing(false);
     }
-  }, [activeTab, selectedSession]);
+  };
+
+  useEffect(() => {
+    if (activeTab !== "analysis" || !selectedSession) return;
+    const request = ++analysisRequest.current;
+    const fetchAnalysis = async () => {
+      setAnalysisLoading(true);
+      setError(null);
+      try {
+        const { data } = await axios.get(`${SERVER_URL}/api/fees/income-analysis`, {
+          params: { session: selectedSession }
+        });
+        if (request !== analysisRequest.current) return;
+        if (!data.success) throw new Error(data.message || "Failed to load analysis.");
+        setAnalysisData(data.data);
+        const current = new Date().toLocaleString("en-US", { month: "long", timeZone: "Asia/Kolkata" });
+        setSelectedAnalysisMonth(previous =>
+          data.data.some((d: any) => d.month === previous) ? previous :
+          data.data.find((d: any) => d.month.startsWith(current))?.month || data.data[0]?.month || ""
+        );
+      } catch (err: any) {
+        if (request === analysisRequest.current) {
+          setAnalysisData([]);
+          setError(err.response?.data?.message || err.message || "Failed to refresh income analysis.");
+        }
+      } finally {
+        if (request === analysisRequest.current) setAnalysisLoading(false);
+      }
+    };
+    void fetchAnalysis();
+    return () => { analysisRequest.current++; };
+  }, [activeTab, selectedSession, analysisRevision, SERVER_URL]);
 
   useEffect(() => {
     const fetchMonthlyFee = async () => {
@@ -622,15 +644,6 @@ export default function FeePortal({
         >
           <Settings2 size={14} />
           Configurations
-        </button>
-        <button
-          onClick={() => { setActiveTab("automation"); setError(null); setSuccess(null); }}
-          className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold border-0 cursor-pointer transition ${
-            activeTab === "automation" ? "bg-brand-green/[0.04] text-brand-green font-semibold" : "text-slate-500 hover:text-brand-green bg-transparent"
-          }`}
-        >
-          <MessageSquare size={14} />
-          Automation
         </button>
         <button
           onClick={() => { setActiveTab("analysis"); setError(null); setSuccess(null); }}
@@ -1228,9 +1241,16 @@ export default function FeePortal({
         {/* Income Analysis Tab */}
         {activeTab === "analysis" && (
           <div className="space-y-6">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800 mb-1">Session Income & Class Analysis</h3>
-              <p className="text-[10px] text-slate-400 font-semibold">Track fee demand, collections, and pending balances class-by-class for each billing month of the current session.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-800 mb-1">Session Income & Class Analysis</h3>
+                <p className="text-xs text-slate-500">Sync creates missing monthly bills and refreshes unpaid fees for {selectedSession}. Paid and manually edited bills stay unchanged.</p>
+              </div>
+              <button type="button" onClick={syncAnalysis} disabled={syncing || analysisLoading || !selectedSession}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-green px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+                <RefreshCw size={15} className={syncing ? "animate-spin" : ""} />
+                {syncing ? "Syncing fees…" : "Sync Fees"}
+              </button>
             </div>
 
             {analysisLoading ? (
