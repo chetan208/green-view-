@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { authApi } from "@/services/erpApi";
 
 type Mode = "login" | "setup" | "reset";
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -34,6 +36,7 @@ export default function LoginPage() {
 
   function changeMode(next: Mode) {
     setMode(next);
+    setShowPassword(false);
     setPassword("");
     setConfirmation("");
     setCode("");
@@ -107,10 +110,19 @@ export default function LoginPage() {
             <input required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
               value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} className={inputStyle} />
           </label>}
-          {(login || codeSent) && <label className="block text-sm font-medium">{login ? "Password" : "New password (at least 8 characters)"}
-            <input type="password" required autoComplete={login ? "current-password" : "new-password"}
-              minLength={login ? 1 : 8} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} className={inputStyle} />
-          </label>}
+          {(login || codeSent) && <div className="text-sm font-medium">
+            <label htmlFor="portal-password">{login ? "Password" : "New password (at least 8 characters)"}</label>
+            <div className="relative">
+              <input id="portal-password" type={login && showPassword ? "text" : "password"} required
+                autoComplete={login ? "current-password" : "new-password"} minLength={login ? 1 : 8} maxLength={128}
+                value={password} onChange={e => setPassword(e.target.value)} className={inputStyle + (login ? " pr-12" : "")} />
+              {login && <button type="button" aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword(visible => !visible)}
+                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-xl text-slate-600 hover:text-brand-green">
+                {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+              </button>}
+            </div>
+          </div>}
           {codeSent && <label className="block text-sm font-medium">Confirm new password
             <input type="password" required autoComplete="new-password" value={confirmation}
               onChange={e => setConfirmation(e.target.value)} className={inputStyle} />

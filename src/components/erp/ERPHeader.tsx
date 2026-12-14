@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
-export default function ERPHeader() {
+export default function ERPHeader({ selectedSession }: { selectedSession: string }) {
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -54,10 +54,10 @@ export default function ERPHeader() {
         </div>
 
         {/* Middle: Academic Session */}
-        <div className="hidden md:flex items-center gap-2 bg-emerald-50/80 border border-emerald-100/80 rounded-full px-3.5 py-1.5 shadow-sm">
+        {selectedSession && <div className="hidden md:flex items-center gap-2 bg-emerald-50/80 border border-emerald-100/80 rounded-full px-3.5 py-1.5 shadow-sm">
           <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.4)]" />
-          <span className="text-emerald-700 text-[10px] font-bold uppercase tracking-wider">Session 2025-26</span>
-        </div>
+          <span className="text-emerald-700 text-[10px] font-bold uppercase tracking-wider">Session {selectedSession}</span>
+        </div>}
 
         {/* Right Side: Notifications and Profile */}
         <div className="flex items-center gap-3 shrink-0">

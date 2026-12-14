@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Plus, Search, Loader2, CheckCircle2, AlertTriangle, X, Users, UserPlus, Calendar, CreditCard, Bus, User, ArrowLeft, ChevronLeft, ChevronRight, Phone } from "lucide-react";
 import { motion } from "framer-motion";
 import { erpApi } from "@/services/erpApi";
@@ -81,6 +81,14 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
   const [showForm, setShowForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClass, setSelectedClass] = useState("All");
+  const [selectedSection, setSelectedSection] = useState("");
+  const [rosterSections, setRosterSections] = useState<string[]>([]);
+  const requestId = useRef(0);
+  const configuredSections = classesList
+    .filter(c => selectedClass === "All" || c.className === selectedClass)
+    .flatMap(c => c.sections ?? []);
+  const sections = Array.from(new Set<string>([...configuredSections, ...rosterSections]
+    .map(section => section?.trim().toUpperCase()).filter(Boolean))).sort();
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalStudents, setTotalStudents] = useState(0);
@@ -107,7 +115,6 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
       const stationsRes = await erpApi.transport.stations.list();
       if (stationsRes.success) setStationsList(stationsRes.stations);
 
-      await fetchStudents(1);
     } catch (err: any) {
       setError(err.message || "Failed to load data");
     } finally {
@@ -116,14 +123,18 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
   };
 
   const fetchStudents = async (page = 1) => {
+    const id = ++requestId.current;
     setLoading(true);
     try {
-      const filters: any = { session: selectedSession, page, limit: PAGE_SIZE };
+      const filters: any = { session: selectedSession, page, limit: PAGE_SIZE, includeSections: true };
+      if (selectedSection) filters.section = selectedSection;
       if (searchQuery.trim()) filters.search = searchQuery.trim();
       if (selectedClass !== "All") filters.classId = classesList.find(c => c.className === selectedClass)?._id || selectedClass;
 
       const res = await erpApi.students.list(filters);
+      if (id !== requestId.current) return;
       if (res.success) {
+        setRosterSections(res.sections ?? []);
         const mappedStudents = (res.students || []).map((s: any) => ({
           ...s.userId,
           ...s,
@@ -143,10 +154,11 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
         setError(res.message || "Failed to fetch students");
       }
     } catch (err: any) {
+      if (id !== requestId.current) return;
       console.error(err);
       setError("Failed to fetch students");
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   };
 
@@ -157,6 +169,8 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
   };
 
   useEffect(() => {
+    setSelectedSection("");
+    setRosterSections([]);
     loadData();
   }, [selectedSession]);
 
@@ -165,8 +179,11 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
     const delayDebounceFn = setTimeout(() => {
       fetchStudents(1);
     }, 400);
-    return () => clearTimeout(delayDebounceFn);
-  }, [searchQuery, selectedClass]);
+    return () => {
+      clearTimeout(delayDebounceFn);
+      requestId.current++;
+    };
+  }, [searchQuery, selectedClass, selectedSection, selectedSession]);
 
   const getNextClass = (currentClass: string) => {
     const CLASS_PROGRESSION: Record<string, string> = {
@@ -915,7 +932,7 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
           {/* Student List View */}
           <div className="bg-white rounded-2xl border border-slate-200/60 shadow-xs overflow-hidden">
             <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 bg-slate-50/50">
-              <div className="flex flex-col sm:flex-row gap-3 flex-1 items-stretch sm:items-center">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 flex-1 items-stretch sm:items-center">
                 <div className="relative flex-1 max-w-sm">
                   <Search size={14} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" />
                   <input type="text" placeholder="Search by name or admission no..."
@@ -924,13 +941,25 @@ export default function StudentManager({ onManageFees, selectedSession = "2026-2
                 </div>
                 <div className="flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 rounded-xl w-full sm:w-auto">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-brand-green-dark">Filter Class:</span>
-                  <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}
+                  <select aria-label="Filter class" value={selectedClass} onChange={(e) => {
+                    setSelectedClass(e.target.value);
+                    setSelectedSection("");
+                    setRosterSections([]);
+                  }}
                     className="bg-transparent border-0 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer">
                     <option value="All">All Classes</option>
                     {classesList.map(c => (<option key={c._id} value={c.className}>{c.className}</option>))}
                     {classesList.length === 0 && CLASSES_LIST.map((c) => (<option key={c} value={c}>{c}</option>))}
                   </select>
                 </div>
+                <label className="flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 rounded-xl w-full sm:w-auto">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-brand-green-dark">Section</span>
+                  <select value={selectedSection} onChange={e => setSelectedSection(e.target.value)}
+                    className="bg-transparent border-0 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <option value="">All Sections</option>
+                    {sections.map(section => <option key={section} value={section}>{section}</option>)}
+                  </select>
+                </label>
               </div>
               <div className="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
                 <Users size={13} />

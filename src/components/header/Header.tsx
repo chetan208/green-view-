@@ -11,9 +11,15 @@ export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeMobileDropdown, setActiveMobileDropdown] = useState<string | null>(null);
+  const [profileMenu, setProfileMenu] = useState<"closed" | "hover" | "open">("closed");
+  const profileRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const headerRef = useRef<HTMLElement>(null);
   const { user, isAuthenticated, logout } = useAuth();
+
+  useEffect(() => {
+    setProfileMenu("closed");
+  }, [pathname]);
 
   // Close mobile menu on outside click
   useEffect(() => {
@@ -22,6 +28,7 @@ export default function Header() {
       setActiveMobileDropdown(null);
     }
     const handleClickOutside = (event: MouseEvent) => {
+      if (!profileRef.current?.contains(event.target as Node)) setProfileMenu("closed");
       if (isMobileMenuOpen && headerRef.current && !headerRef.current.contains(event.target as Node)) {
         setIsMobileMenuOpen(false);
       }
@@ -245,10 +252,30 @@ export default function Header() {
         <div className="flex items-center gap-4">
           
           {/* Desktop User Profile / Login Control */}
-          <div className="relative group hidden lg:block">
+          <div
+            ref={profileRef}
+            className="relative group hidden lg:block"
+            onPointerEnter={event => {
+              if (event.pointerType === "mouse") setProfileMenu(state => state === "open" ? state : "hover");
+            }}
+            onPointerLeave={() => setProfileMenu(state => state === "hover" ? "closed" : state)}
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setProfileMenu("closed");
+            }}
+            onKeyDown={event => {
+              if (event.key === "Escape") {
+                setProfileMenu("closed");
+                profileRef.current?.querySelector("button")?.focus();
+              }
+            }}
+          >
             {isAuthenticated && user ? (
               <>
-                <motion.button 
+                <motion.button
+                  type="button"
+                  aria-expanded={profileMenu !== "closed"}
+                  aria-controls="desktop-profile-menu"
+                  onClick={() => setProfileMenu(state => state === "open" ? "closed" : "open")}
                   whileHover={{ scale: 1.02 }} 
                   whileTap={{ scale: 0.98 }} 
                   className="flex items-center gap-2.5 bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 px-2 py-1.5 pr-3 rounded-full font-semibold md:font-bold text-xs md:text-sm text-slate-700 tracking-wide transition-all shadow-sm cursor-pointer"
@@ -265,7 +292,8 @@ export default function Header() {
                 </motion.button>
 
                 {/* Profile Dropdown */}
-                <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-100 rounded-2xl shadow-[0_12px_40px_-8px_rgba(0,0,0,0.12)] opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-2 group-hover:translate-y-0 transition-all duration-300 z-50 overflow-hidden flex flex-col">
+                <div id="desktop-profile-menu" hidden={profileMenu === "closed"} className="absolute right-0 top-full w-56 pt-2 z-50">
+                  <div className="bg-white border border-slate-100 rounded-2xl shadow-[0_12px_40px_-8px_rgba(0,0,0,0.12)] overflow-hidden flex flex-col">
                   
                   {/* User Info Header */}
                   <div className="p-4 bg-slate-50/80 border-b border-slate-100 flex flex-col gap-0.5">
@@ -277,18 +305,18 @@ export default function Header() {
                     {/* Super admin portal */}
                     {(user.accessLevel === 'superadmin' || (user.accessLevel as string) === 'super_admin') && (
                       <>
-                        <Link href="/erp" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
+                        <a href="/erp" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
                           <LayoutDashboard className="w-4 h-4 text-slate-400 group-hover:text-brand-green transition-colors" /> ERP Portal
-                        </Link>
+                        </a>
                         
                       </>
                     )}
 
                     {/* Admin portal */}
                     {user.accessLevel === 'admin' && (
-                      <Link href="/erp" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
+                      <a href="/erp" className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-green/10 text-slate-600 hover:text-brand-green transition-colors text-left text-xs font-semibold">
                         <LayoutDashboard className="w-4 h-4 text-slate-400 group-hover:text-brand-green transition-colors" /> ERP Portal
-                      </Link>
+                      </a>
                     )}
 
                     {/* Student sees My Dashboard */}
@@ -311,6 +339,7 @@ export default function Header() {
                       <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-500 transition-colors" /> Sign Out
                     </button>
                   </div>
+                </div>
                 </div>
               </>
             ) : (
@@ -467,17 +496,17 @@ export default function Header() {
                 <div className="flex flex-col gap-2 w-full">
                   {(user.accessLevel === 'superadmin' || (user.accessLevel as string) === 'super_admin') && (
                     <div className="flex gap-2">
-                      <Link href="/erp" onClick={() => setIsMobileMenuOpen(false)} className="flex-1 bg-brand-green text-white rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
+                      <a href="/erp" className="flex-1 bg-brand-green text-white rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
                         ERP Portal
-                      </Link>
+                      </a>
                       
                     </div>
                   )}
 
                   {user.accessLevel === 'admin' && (
-                    <Link href="/erp" onClick={() => setIsMobileMenuOpen(false)} className="w-full bg-brand-green text-white rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
+                    <a href="/erp" className="w-full bg-brand-green text-white rounded-xl py-3 px-4 font-semibold text-center text-xs tracking-wide">
                       ERP Portal
-                    </Link>
+                    </a>
                   )}
 
                   {user.role === 'student' && (

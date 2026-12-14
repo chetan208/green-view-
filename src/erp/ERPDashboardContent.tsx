@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import AdminHomeOverview from "@/components/admin/sections/AdminHomeOverview";
 import ERPSidebar from "./ERPSidebar";
+import ERPHeader from "@/components/erp/ERPHeader";
 import ERPOverview from "./ERPOverview";
 import ERPModuleWrapper from "./ERPModuleWrapper";
 import { modules, summaryStats, websiteModules } from "./types";
@@ -63,6 +64,7 @@ export default function ERPDashboardContent() {
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden bg-[#F8FAFC]">
+      <ERPHeader selectedSession={selectedSession} />
       <ERPSidebar
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
